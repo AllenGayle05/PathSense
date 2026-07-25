@@ -1,0 +1,79 @@
+# ==========================
+# Python
+# ==========================
+.venv/
+venv/
+backend/venv/
+env/
+ENV/
+
+__pycache__/
+*.py[cod]
+*$py.class
+
+# ==========================
+# Logs
+# ==========================
+*.log
+uvicorn.log
+
+# ==========================
+# Environment Variables
+# ==========================
+.env
+.env.*
+
+# ==========================
+# Uploads & Temporary Files
+# ==========================
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+*.tmp
+*.temp
+
+# ==========================
+# Model Training Artifacts
+# ==========================
+runs/
+wandb/
+
+# ==========================
+# React / Node
+# ==========================
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# ==========================
+# IDE
+# ==========================
+.vscode/
+.idea/
+
+# ==========================
+# Operating System
+# ==========================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================
+# Git
+# ==========================
+.git/
+# Generated audio
+backend/audio/
+
+# Generated outputs
+backend/output/
+backend/outputs/
+
+# Build output
+backend/dist/
+
+# Demo videos
+backend/videos/
+
+# Model (optional)
+# backend/models/*.pt

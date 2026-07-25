@@ -1,0 +1,327 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Dark theme is applied globally by default. To revert easily:
+  - Remove or change the body rules near the top of this file
+  - Or replace the CSS variables below with light-theme values
+
+  Centralized variables below make undoing the theme quick and safe.
+*/
+
+@layer base {
+  :root {
+    --bg: #0f1321; /* charcoal dark (less harsh than pure black) */
+    --panel: #141829; /* card background (lighter charcoal) */
+    --muted: #8b94a3; /* softer muted text */
+    --text: #e8f0f8; /* slightly warmer off-white */
+    --accent: #06b6d4; /* cyan accent */
+    --accent-2: #16a34a; /* green accent for success */
+    --border: rgba(255,255,255,0.08); /* slightly more visible borders */
+    --glass: rgba(255,255,255,0.03);
+  }
+
+  /* Global page styles (dark theme active) */
+  html { @apply scroll-smooth; }
+
+  body {
+    @apply antialiased;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Headings slightly larger for accessibility */
+  h1 { @apply text-5xl md:text-6xl font-bold tracking-tight; }
+  h2 { @apply text-3xl md:text-4xl font-bold tracking-tight; }
+  h3 { @apply text-2xl font-bold; }
+  h4 { @apply text-xl font-bold; }
+
+  /* Make common light-color utility classes suitable for dark theme
+     This keeps changes minimal: we override a few commonly used utilities
+     so existing markup keeps working but appears in dark mode. */
+  .text-gray-900 { color: var(--text) !important; }
+  .text-gray-600 { color: var(--muted) !important; }
+  .bg-white { background-color: var(--panel) !important; color: var(--text) !important; }
+  .bg-gray-50 { background-color: rgba(255,255,255,0.02) !important; }
+  .bg-blue-50 { background-color: rgba(6,182,212,0.03) !important; }
+  .border-gray-200 { border-color: var(--border) !important; }
+  .border-blue-200 { border-color: rgba(6,182,212,0.12) !important; }
+}
+
+@layer components {
+  /* Primary button adapted for dark theme */
+  .btn-primary {
+    background-image: linear-gradient(90deg, #0369a1 0%, #7c3aed 100%);
+    color: white;
+    font-weight: 700;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.75rem;
+    transition: box-shadow .2s ease, transform .08s ease;
+  }
+
+  .btn-primary:hover { box-shadow: 0 6px 18px rgba(124,58,237,0.18); transform: translateY(-1px); }
+
+  /* Secondary button adapted for dark theme */
+  .btn-secondary {
+    background-color: rgba(255,255,255,0.02);
+    color: var(--accent);
+    font-weight: 700;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.75rem;
+    border: 2px solid rgba(255,255,255,0.04);
+  }
+
+  /* Reusable card styling to apply across pages */
+  .card {
+    background-color: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    transition: box-shadow .2s ease, transform .08s ease, border-color .2s ease;
+  }
+
+  .card:hover { 
+    box-shadow: 0 8px 24px rgba(6,182,212,0.1), 0 4px 12px rgba(0,0,0,0.5);
+    border-color: rgba(6,182,212,0.2);
+    transform: translateY(-2px);
+  }
+
+  /* Gradient background component (can be reused) */
+  .gradient-bg { background-image: linear-gradient(135deg, #0f1724 0%, #0b1220 40%, #062234 100%); }
+}
+
+/* Accessibility: visible focus styles for keyboard users */
+@layer base {
+  :focus-visible {
+    outline: 3px solid rgba(6,182,212,0.18);
+    outline-offset: 2px;
+    border-radius: 0.375rem;
+  }
+
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 3px solid rgba(6,182,212,0.22);
+    outline-offset: 2px;
+  }
+
+  /* Respect prefers-reduced-motion for accessibility */
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Animation keyframes - subtle, accessibility-friendly */
+@layer utilities {
+  /* Background orb floating animation */
+  @keyframes float {
+    0%, 100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(30px);
+    }
+  }
+
+  /* Background orb glow pulse animation */
+  @keyframes glow {
+    0%, 100% {
+      filter: blur(80px) opacity(20%);
+    }
+    50% {
+      filter: blur(80px) opacity(30%);
+    }
+  }
+
+  .animate-float {
+    animation: float 8s ease-in-out infinite;
+  }
+
+  .animate-glow {
+    animation: glow 4s ease-in-out infinite;
+  }
+
+  /* Fade-in + slide-up animation for section reveals */
+  @keyframes fadeInUp {
+    from {
+      opacity: 0;
+      transform: translateY(30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-fadeInUp {
+    animation: fadeInUp 0.6s ease-out forwards;
+  }
+
+  /* Fade-in animation for page transitions */
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .animate-fadeIn {
+    animation: fadeIn 0.4s ease-out;
+  }
+
+  /* Soft pulse for active/processing states */
+  @keyframes softPulse {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.6;
+    }
+  }
+
+  .animate-softPulse {
+    animation: softPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  /* Wave/glow for audio active state */
+  @keyframes wavePulse {
+    0%, 100% {
+      box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.4);
+    }
+    50% {
+      box-shadow: 0 0 0 8px rgba(6, 182, 212, 0);
+    }
+  }
+
+  .animate-wavePulse {
+    animation: wavePulse 2s infinite;
+  }
+
+  /* Smooth checkmark appear */
+  @keyframes scaleIn {
+    from {
+      opacity: 0;
+      transform: scale(0.8);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .animate-scaleIn {
+    animation: scaleIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+
+  /* Micro-interaction utilities */
+  .transition-smooth {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Button micro-interaction (used with hover:scale-103) */
+  .hover-glow {
+    transition: box-shadow 0.3s ease, transform 0.3s ease;
+  }
+
+  .hover-glow:hover {
+    box-shadow: 0 0 20px rgba(6, 182, 212, 0.25);
+    transform: scale(1.03);
+  }
+
+  /* Card lift effect */
+  .hover-lift {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .hover-lift:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+  }
+
+  /* Underline animation for nav items */
+  @keyframes underlineSlide {
+    from {
+      width: 0;
+    }
+    to {
+      width: 100%;
+    }
+  }
+
+  .nav-link {
+    position: relative;
+    transition: color 0.3s ease;
+  }
+
+  .nav-link::after {
+    content: '';
+    position: absolute;
+    bottom: -6px;
+    left: 0;
+    width: 0;
+    height: 2px;
+    background-color: var(--accent);
+    transition: width 0.3s ease;
+  }
+
+  .nav-link:hover::after,
+  .nav-link.active::after {
+    width: 100%;
+  }
+
+  /* Dashboard orb rotation animation */
+  @keyframes rotate-slow-dash {
+    from {
+      transform: translate(-50%, -50%) rotate(0deg);
+    }
+    to {
+      transform: translate(-50%, -50%) rotate(360deg);
+    }
+  }
+
+  .animate-rotate-slow-dash {
+    animation: rotate-slow-dash 20s linear infinite;
+  }
+}
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 18s linear infinite;
+}
+
+/* ===== Animated Gradient Orb ===== */
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.orb-animated {
+  background: linear-gradient(
+    120deg,
+    #22d3ee,
+    #8b5cf6,
+    #ec4899,
+    #22d3ee
+  );
+  background-size: 300% 300%;
+  animation: gradientShift 10s ease-in-out infinite;
+}
