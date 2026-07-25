@@ -1,0 +1,1 @@
+"""Backend model assets package."""

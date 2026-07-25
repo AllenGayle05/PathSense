@@ -28,7 +28,10 @@ def process_video(status, input_path):
 
         pothole_found = False
 
-        from ..app import model
+        try:
+            from backend.app import model
+        except ImportError:
+            from app import model
 
         frame_count = 0
 

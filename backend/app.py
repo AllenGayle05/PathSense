@@ -10,7 +10,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from ultralytics import YOLO
 
-from utils.video import process_video
+try:
+    from .utils.video import process_video
+except ImportError:
+    from utils.video import process_video
 
 
 # --------------------------------------------------
@@ -170,6 +173,8 @@ def get_status():
         audio_state = "disabled"
         try:
             from .utils import audio as _audio_mod
+        except ImportError:
+            from utils import audio as _audio_mod
             audio_engine = getattr(_audio_mod, "_engine", None)
             if audio_engine is not None:
                 audio_state = "enabled"
