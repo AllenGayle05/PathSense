@@ -1,62 +1,227 @@
-# PathSense
+<div align="center">
 
-A project combining backend and frontend components for intelligent path sensing.
+# 🚶‍♂️ PathSense
 
-## Project Structure
+### *AI-Powered Intelligent Path Sensing & Obstacle Detection System*
 
+An intelligent assistive navigation platform that leverages **Computer Vision**, **YOLO**, **FastAPI**, and **React** to detect obstacles in real time and enhance path awareness through an efficient AI inference pipeline.
+
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=FastAPI&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![YOLO](https://img.shields.io/badge/YOLO-Computer%20Vision-red?style=for-the-badge)
+![OpenCV](https://img.shields.io/badge/OpenCV-AI-green?style=for-the-badge)
+
+[![GitHub Repository](https://img.shields.io/badge/GitHub-Repository-black?style=for-the-badge&logo=github)](https://github.com/AllenGayle05/PathSense)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Allen%20Gayle-blue?style=for-the-badge&logo=linkedin)](https://www.linkedin.com/in/allengayle/)
+
+</div>
+
+---
+
+# 📖 Overview
+
+PathSense is an **AI-driven assistive navigation system** designed to identify obstacles from live camera input and provide intelligent path awareness in real time.
+
+The project integrates a **FastAPI backend**, **React frontend**, and **YOLO-based object detection pipeline**, enabling efficient processing of visual data with a modular and scalable architecture.
+
+---
+
+# ✨ Highlights
+
+- 🎯 Real-time obstacle detection
+- 🤖 YOLO-powered computer vision
+- ⚡ FastAPI high-performance backend
+- 🌐 Interactive React frontend
+- 🎥 Live video frame processing
+- 📦 Modular project architecture
+- 🔄 REST API communication
+- 🚀 Optimized inference workflow
+- 🧩 Easy to extend and maintain
+
+---
+
+# 🛠 Technology Stack
+
+| Category | Technologies |
+|-----------|--------------|
+| 🎨 Frontend | React, JavaScript, HTML5, CSS3 |
+| ⚙ Backend | FastAPI, Python |
+| 🤖 AI | YOLO |
+| 👁 Computer Vision | OpenCV |
+| 📊 Processing | NumPy |
+
+---
+
+# 🏗 Architecture
+
+```text
+               📷 Camera Input
+                      │
+                      ▼
+             🖼 Video Frame Capture
+                      │
+                      ▼
+          ⚡ FastAPI Backend API
+                      │
+                      ▼
+          🤖 YOLO Object Detection
+                      │
+                      ▼
+        📦 Detection & Frame Processing
+                      │
+                      ▼
+          🌐 React User Interface
+                      │
+                      ▼
+       👤 Real-Time Path Awareness
 ```
+
+---
+
+# 📂 Project Structure
+
+```text
 PathSense/
-├─ backend/
-│  ├─ app.py
-│  ├─ requirements.txt
-│  ├─ models/
-│  │  └─ best.pt
-│  ├─ utils/
-│  │  ├─ audio.py
-│  │  └─ decision.py
-│  └─ uploads/
 │
-├─ frontend/
-│  ├─ src/
-│  ├─ public/
-│  └─ (React app)
+├── backend/
+│   ├── app.py
+│   ├── models/
+│   ├── services/
+│   ├── utils/
+│   └── requirements.txt
 │
-└─ README.md
+├── frontend/
+│   ├── src/
+│   ├── public/
+│   └── package.json
+│
+├── .gitignore
+└── README.md
 ```
 
-## Getting Started
+---
 
-### Backend
-### Backend
-- Install dependencies: `pip install -r backend/requirements.txt`
-- Run the application (recommended - from project root, Windows PowerShell):
+# 🚀 Getting Started
 
-```powershell
-cd C:\DOW\PathSense
-& .venv\Scripts\Activate.ps1
+## 1️⃣ Clone Repository
+
+```bash
+git clone https://github.com/AllenGayle05/PathSense.git
+cd PathSense
+```
+
+---
+
+## 2️⃣ Backend Setup
+
+Create a virtual environment
+
+```bash
+python -m venv .venv
+```
+
+Activate
+
+**Windows**
+
+```bash
+.venv\Scripts\activate
+```
+
+Install dependencies
+
+```bash
 pip install -r backend/requirements.txt
-uvicorn backend.app:app --reload --lifespan off --host 127.0.0.1 --port 8000
 ```
 
-- Run the application (cmd.exe):
+Run FastAPI
 
-```bat
-cd C:\DOW\PathSense
-.venv\Scripts\activate.bat
-pip install -r backend\requirements.txt
-uvicorn backend.app:app --reload --lifespan off --host 127.0.0.1 --port 8000
+```bash
+uvicorn backend.app:app --reload
 ```
 
-- Quick dev fallback (not recommended for reloads):
+---
 
-```powershell
-python backend/app.py
+## 3️⃣ Frontend Setup
+
+```bash
+cd frontend
+npm install
+npm run dev
 ```
 
-### Frontend
-- Install dependencies: `npm install`
-- Start development server: `npm start`
+---
 
-## License
+# 🔄 Application Workflow
 
-MIT
+```text
+🎥 Camera Input
+      │
+      ▼
+📤 Capture Video Frames
+      │
+      ▼
+⚡ FastAPI REST API
+      │
+      ▼
+🤖 YOLO Inference Engine
+      │
+      ▼
+📦 Object Detection Results
+      │
+      ▼
+🖥 React Visualization
+      │
+      ▼
+🚶 Intelligent Path Awareness
+```
+
+---
+
+# 🌟 Core Features
+
+| ✔ | Feature |
+|---|---------|
+| ✅ | Real-time object detection |
+| ✅ | Intelligent obstacle awareness |
+| ✅ | Modular backend architecture |
+| ✅ | High-performance REST API |
+| ✅ | Efficient frame processing |
+| ✅ | React-based interactive UI |
+| ✅ | AI-powered detection pipeline |
+
+---
+
+# 💡 Future Enhancements
+
+- 🎙 Voice-based navigation guidance
+- 📍 GPS-assisted outdoor navigation
+- 🧠 Advanced path planning
+- 📱 Mobile application support
+- ☁ Cloud deployment
+- ⚙ Edge AI optimization
+
+---
+
+# 👨‍💻 Developer
+
+## Allen Gayle
+
+🔗 **GitHub**
+
+https://github.com/AllenGayle05
+
+🔗 **LinkedIn**
+
+https://www.linkedin.com/in/allengayle/
+
+---
+
+<div align="center">
+
+### ⭐ If you found this project useful, consider giving it a Star on GitHub!
+
+**Made with ❤️ using Python, FastAPI, React & Computer Vision**
+
+</div>
