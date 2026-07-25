@@ -206,7 +206,11 @@ npm run dev
 
 # 👨‍💻 Developer
 
-## Allen Gayle
+## Allen Gayle S
+🎓 **B.Tech in Artificial Intelligence & Data Science**  
+Karunya Institute of Technology and Sciences, Coimbatore, India
+
+💡 Passionate about Artificial Intelligence, Computer Vision, Full-Stack Development, and Intelligent Software Systems.
 
 🔗 **GitHub**
 
