@@ -263,9 +263,7 @@ B.Tech Artificial Intelligence and Data Science
 
 Karunya Institute of Technology and Sciences
 
-GitHub: https://github.com/YOUR_USERNAME
-
-LinkedIn: https://linkedin.com/in/YOUR_PROFILE
+LinkedIn: [https://linkedin.com/in/YOUR_PROFILE](https://www.linkedin.com/in/allengayle/)
 
 ---
 
