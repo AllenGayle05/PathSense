@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
@@ -76,22 +76,82 @@ function GlassCard({ children, className = '', accent }) {
   )
 }
 
-function StatTile({ icon: Icon, label, value, sub, accent }) {
+/** Counts up from 0 to `target` once, on mount or whenever target changes. */
+function useCountUp(target, durationMs = 900) {
+  const [value, setValue] = useState(0)
+  const raf = useRef(null)
+  useEffect(() => {
+    const n = Number(target) || 0
+    const t0 = performance.now()
+    const from = 0
+    cancelAnimationFrame(raf.current)
+    const tick = (now) => {
+      const p = Math.min(1, (now - t0) / durationMs)
+      const eased = 1 - (1 - p) * (1 - p) // ease-out
+      setValue(Math.round(from + (n - from) * eased))
+      if (p < 1) raf.current = requestAnimationFrame(tick)
+    }
+    raf.current = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf.current)
+  }, [target, durationMs])
+  return value
+}
+
+/**
+ * A live-report strip in place of a row of stat boxes -- Path Memory now
+ * owns "boxes" as a radial gauge and Vision Insights owns them as a card
+ * grid, so this reads as a ticker instead: one bar, a live pulse, numbers
+ * that count up to the real total on load rather than four separate tiles.
+ * The counted-up figure is always the real value from `totals` / `memStats`
+ * -- the animation is purely how it arrives on screen, not a different
+ * number from what the rest of the page reports.
+ */
+function LiveReportStrip({ items }) {
   return (
-    <GlassCard accent={accent}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500">{label}</p>
-          <p className={`mt-1.5 bg-gradient-to-r ${accent} bg-clip-text text-3xl font-bold text-transparent`}>
-            {value}
-          </p>
-          {sub && <p className="mt-1 text-[12px] text-gray-500">{sub}</p>}
+    <div className="relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025]">
+      <motion.div
+        className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400 to-transparent"
+        animate={{ backgroundPositionX: ['0%', '200%'] }}
+        transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
+        style={{ backgroundSize: '50% 100%' }}
+      />
+      <div className="flex flex-wrap items-stretch divide-y divide-white/[0.06] sm:divide-y-0 sm:divide-x">
+        <div className="flex items-center gap-2 px-5 py-4">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+          </span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-300">Live</span>
         </div>
-        <div className={`shrink-0 rounded-xl bg-gradient-to-br ${accent} p-2.5 shadow-lg`}>
-          <Icon className="h-5 w-5 text-white" />
-        </div>
+        {items.map((it) => <LiveReportStat key={it.label} item={it} />)}
       </div>
-    </GlassCard>
+    </div>
+  )
+}
+
+/**
+ * One ticker slot. Split out from LiveReportStrip so useCountUp is called
+ * from a component with a stable identity per item (via the `key` on the
+ * caller) rather than inside a .map() callback in the parent -- calling a
+ * hook from within an array callback works only by coincidence of a fixed
+ * array length, and breaks the moment that stops being true.
+ */
+function LiveReportStat({ item }) {
+  const Icon = item.icon
+  const animated = useCountUp(typeof item.value === 'number' ? item.value : 0)
+  const display = typeof item.value === 'number' ? animated : item.value
+  return (
+    <div className="flex flex-1 items-center gap-3 px-5 py-4">
+      <div className={`shrink-0 rounded-lg bg-gradient-to-br ${item.accent} p-2 shadow-lg`}>
+        <Icon className="h-4 w-4 text-white" />
+      </div>
+      <div className="min-w-0">
+        <p className={`bg-gradient-to-r ${item.accent} bg-clip-text text-2xl font-bold leading-none text-transparent`}>
+          {display}
+        </p>
+        <p className="mt-1 truncate text-[11px] text-gray-500">{item.label}</p>
+      </div>
+    </div>
   )
 }
 
@@ -212,17 +272,19 @@ export default function CivicConnect() {
           </div>
         </ScrollReveal>
 
-        {/* Totals across real sessions */}
+        {/* Totals across real sessions, as a live ticker rather than four boxes */}
         <ScrollReveal delay={0.05}>
-          <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatTile icon={History} label="Sessions recorded" value={totals.count}
-              sub="live + uploaded, this device" accent="from-emerald-400 to-teal-500" />
-            <StatTile icon={ShieldAlert} label="Potholes detected" value={totals.potholes}
-              sub="summed across sessions" accent="from-cyan-400 to-blue-500" />
-            <StatTile icon={Layers} label="Frames analysed" value={totals.frames}
-              sub={`${totals.rate}% combined detection rate`} accent="from-violet-400 to-fuchsia-500" />
-            <StatTile icon={MapPin} label="Remembered hazards" value={memStats?.total_hazards ?? '—'}
-              sub={memStats ? `${memStats.active ?? 0} currently active` : 'Path Memory'} accent="from-amber-400 to-orange-500" />
+          <div className="mb-6">
+            <LiveReportStrip items={[
+              { icon: History, label: 'Sessions recorded', value: totals.count, accent: 'from-emerald-400 to-teal-500' },
+              { icon: ShieldAlert, label: 'Potholes detected', value: totals.potholes, accent: 'from-cyan-400 to-blue-500' },
+              { icon: Layers, label: 'Frames analysed', value: totals.frames, accent: 'from-violet-400 to-fuchsia-500' },
+              { icon: MapPin, label: 'Remembered hazards', value: memStats?.total_hazards ?? 0, accent: 'from-amber-400 to-orange-500' },
+            ]} />
+            <p className="mt-2 text-center text-[11px] text-gray-600">
+              {totals.rate}% combined detection rate
+              {memStats ? ` · ${memStats.active ?? 0} hazards currently active` : ''}
+            </p>
           </div>
         </ScrollReveal>
 
