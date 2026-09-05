@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  Brain, MapPin, Radar, Hourglass, XCircle, ShieldAlert, BadgeCheck,
-  Search, RotateCw, Download, Trash2, Crosshair, Info, Database, PieChart,
+  Brain, MapPin, XCircle, BadgeCheck,
+  Search, RotateCw, Download, Trash2, Crosshair, Info, PieChart,
   HelpCircle,
 } from 'lucide-react'
 import {
@@ -73,20 +73,106 @@ const GLOSSARY = [
   },
 ]
 
-function StatCard({ icon: Icon, label, value, sub, tone }) {
+/**
+ * The database's status breakdown as a live radial gauge instead of a row
+ * of stat boxes -- Vision Insights already owns that pattern (session
+ * counters in a card grid) and Civic Connect used to share it too, so all
+ * three read as one page with different labels. This is deliberately a
+ * different shape: one ring, four proportional arcs (active / aging /
+ * provisional / expired, out of the real total at its centre), with high
+ * severity and recently-confirmed as their own live-pulsing badges rather
+ * than two more boxes in the same grid.
+ *
+ * The ring's arithmetic is exactly the status breakdown `stats` already
+ * carries -- nothing is invented to make the visual work, and a hazard
+ * with zero records draws an empty ring rather than a fabricated one.
+ */
+function LiveMemoryGauge({ stats }) {
+  const total = stats?.total_hazards || 0
+  const segments = [
+    { key: 'active', label: 'Active', value: stats?.active || 0, color: '#fb7185' },
+    { key: 'aging', label: 'Aging', value: stats?.aging || 0, color: '#fbbf24' },
+    { key: 'provisional', label: 'Provisional', value: stats?.provisional || 0, color: '#38bdf8' },
+    { key: 'expired', label: 'Expired', value: stats?.expired || 0, color: '#64748b' },
+  ]
+
+  const R = 78
+  const CIRC = 2 * Math.PI * R
+  const GAP = total > 0 ? 3 : 0 // px of breathing room between arcs, in the same stroke units as CIRC
+  let cursor = 0
+  const arcs = segments.map((s) => {
+    const frac = total > 0 ? s.value / total : 0
+    const length = Math.max(0, frac * CIRC - GAP)
+    const arc = { ...s, offset: -cursor, length }
+    cursor += frac * CIRC
+    return arc
+  })
+
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 transition hover:border-white/15 hover:bg-white/[0.045]">
-      <div className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${tone} opacity-60`} />
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500">{label}</p>
-          <h3 className={`mt-1.5 bg-gradient-to-r ${tone} bg-clip-text text-3xl font-bold text-transparent`}>
-            {value}
-          </h3>
-          {sub && <p className="mt-1 text-[11px] text-gray-500">{sub}</p>}
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[auto_1fr] lg:items-center">
+      {/* Ring */}
+      <div className="relative mx-auto h-[220px] w-[220px] shrink-0">
+        <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90">
+          <circle cx="100" cy="100" r={R} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="14" />
+          {arcs.map((a) => (
+            <motion.circle
+              key={a.key}
+              cx="100" cy="100" r={R} fill="none" stroke={a.color} strokeWidth="14"
+              strokeLinecap="round"
+              strokeDasharray={`${a.length} ${CIRC - a.length}`}
+              initial={{ strokeDashoffset: 0 }}
+              animate={{ strokeDashoffset: a.offset }}
+              transition={{ duration: 1, ease: 'easeOut' }}
+              style={{ filter: a.value > 0 ? `drop-shadow(0 0 5px ${a.color}90)` : 'none' }}
+            />
+          ))}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300/80">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-amber-400" />
+            </span>
+            Live
+          </span>
+          <span className="mt-1 text-4xl font-bold text-gray-50">{total}</span>
+          <span className="text-[11px] text-gray-500">remembered</span>
         </div>
-        <div className={`shrink-0 rounded-xl bg-gradient-to-br ${tone} p-2.5 shadow-lg`}>
-          <Icon className="h-5 w-5 text-white" />
+      </div>
+
+      {/* Legend + the two live badges */}
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {segments.map((s) => (
+            <div key={s.key} className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+              <div className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
+                <span className="text-[10px] uppercase tracking-wide text-gray-500">{s.label}</span>
+              </div>
+              <p className="mt-1 text-xl font-bold text-gray-100">{s.value}</p>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <div className="flex items-center gap-2.5 rounded-xl border border-fuchsia-400/25 bg-fuchsia-500/[0.06] px-4 py-2.5">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-fuchsia-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-fuchsia-400" />
+            </span>
+            <span className="text-2xl font-bold text-fuchsia-300">{stats?.high_severity ?? '—'}</span>
+            <span className="text-[11px] leading-tight text-gray-400">high<br />severity</span>
+          </div>
+          <div className="flex items-center gap-2.5 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.06] px-4 py-2.5">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            </span>
+            <span className="text-2xl font-bold text-emerald-300">{stats?.recently_confirmed ?? '—'}</span>
+            <span className="text-[11px] leading-tight text-gray-400">confirmed<br />last 7 days</span>
+          </div>
+          <div className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-[11px] text-gray-500">
+            {stats?.observations_total ?? 0} observations absorbed in total
+          </div>
         </div>
       </div>
     </div>
@@ -197,10 +283,20 @@ export default function PathMemory() {
    */
   const onMaintain = async () => {
     setBusy(true)
+    setMaintResult(null)
+    const t0 = Date.now()
     try {
       const params = nearMe && position ? { lat: position.lat, lon: position.lon } : {}
       const r = await runMaintenance(params)
-      setMaintResult(r)
+      // The request against an empty or already-decayed database can return
+      // in well under 100ms, and the spinner disappearing that fast reads as
+      // "nothing happened" rather than "it finished instantly" -- a real,
+      // fast result and a broken button look identical at that speed. A
+      // short floor on the busy state makes the run visible without
+      // fabricating any of the numbers themselves.
+      const elapsed = Date.now() - t0
+      if (elapsed < 500) await new Promise((res) => setTimeout(res, 500 - elapsed))
+      setMaintResult({ ...r, ranAt: new Date() })
       await load()
     } catch (e) {
       setError(e.message || 'Maintenance failed.')
@@ -272,22 +368,11 @@ export default function PathMemory() {
           </div>
         )}
 
-        {/* Six headline stats */}
+        {/* Live radial gauge, in place of a row of stat boxes */}
         <ScrollReveal delay={0.05}>
-          <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-            <StatCard icon={Database} label="Remembered" value={stats?.total_hazards ?? '—'}
-              sub={`${stats?.observations_total ?? 0} observations`} tone="from-amber-400 to-orange-500" />
-            <StatCard icon={ShieldAlert} label="Active" value={stats?.active ?? '—'}
-              sub="confirmed, still believed" tone="from-rose-400 to-red-500" />
-            <StatCard icon={Hourglass} label="Aging" value={stats?.aging ?? '—'}
-              sub="belief decaying" tone="from-amber-400 to-yellow-500" />
-            <StatCard icon={XCircle} label="Expired" value={stats?.expired ?? '—'}
-              sub="evidence says gone" tone="from-slate-400 to-slate-500" />
-            <StatCard icon={Radar} label="High severity" value={stats?.high_severity ?? '—'}
-              sub="severity ≥ 0.70" tone="from-fuchsia-400 to-pink-500" />
-            <StatCard icon={BadgeCheck} label="Recently confirmed" value={stats?.recently_confirmed ?? '—'}
-              sub="last 7 days" tone="from-emerald-400 to-green-500" />
-          </div>
+          <GlassCard className="mb-4 p-6" accent="from-amber-400 to-orange-500">
+            <LiveMemoryGauge stats={stats} />
+          </GlassCard>
         </ScrollReveal>
 
         {/* Glossary strip -- always visible, directly under the numbers it explains */}
@@ -635,11 +720,36 @@ export default function PathMemory() {
               </button>
             </div>
             {maintResult && (
-              <div className="mt-3 flex flex-wrap gap-4 border-t border-white/[0.06] pt-3 text-[12px] text-gray-400">
-                <span>Decayed: <span className="font-semibold text-amber-300">{maintResult.decayed ?? 0}</span></span>
-                <span>Consolidated: <span className="font-semibold text-cyan-300">{maintResult.consolidated ?? 0}</span></span>
-                <span>Garbage-collected: <span className="font-semibold text-gray-300">{maintResult.garbage_collected ?? 0}</span></span>
-              </div>
+              <motion.div
+                initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
+                className="mt-3 border-t border-white/[0.06] pt-3"
+              >
+                <div className="mb-2 flex items-center gap-2 text-emerald-300">
+                  <BadgeCheck className="h-4 w-4" />
+                  <span className="text-[12px] font-semibold">
+                    Maintenance ran at {maintResult.ranAt.toLocaleTimeString()}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    ['Decayed', maintResult.decayed ?? 0, 'text-amber-300'],
+                    ['Consolidated', maintResult.consolidated ?? 0, 'text-cyan-300'],
+                    ['Garbage-collected', maintResult.garbage_collected ?? 0, 'text-gray-300'],
+                  ].map(([label, value, tone]) => (
+                    <div key={label} className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-center">
+                      <p className={`text-lg font-bold ${tone}`}>{value}</p>
+                      <p className="text-[10px] uppercase tracking-wide text-gray-500">{label}</p>
+                    </div>
+                  ))}
+                </div>
+                {maintResult.decayed === 0 && maintResult.consolidated === 0 && maintResult.garbage_collected === 0 && (
+                  <p className="mt-2 text-[11px] text-gray-500">
+                    Zero everywhere is a real result, not a stuck button — it means every
+                    record was already up to date (or there are none yet). Run it again
+                    after some time has passed, or once hazards exist, to see it act.
+                  </p>
+                )}
+              </motion.div>
             )}
           </GlassCard>
         </ScrollReveal>

@@ -325,3 +325,23 @@
   background-size: 300% 300%;
   animation: gradientShift 10s ease-in-out infinite;
 }
+
+/* ==========================
+   Native <select> dropdowns on the dark theme
+   ==========================
+   A <select>'s own control picks up whatever background/text classes are
+   applied to it, but the *open dropdown list* is rendered by the OS/browser
+   chrome, not by CSS layout -- it ignores translucent Tailwind backgrounds
+   like bg-white/[0.03] and falls back to a plain white popup with default
+   text, which is what read as "the pop-up box is pure white". color-scheme
+   tells the browser to draw its own native controls (dropdowns, scrollbars,
+   date pickers) in dark mode; the explicit option colors are the fallback
+   for the few engines that only partially honour it. */
+select {
+  color-scheme: dark;
+}
+
+select option {
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
