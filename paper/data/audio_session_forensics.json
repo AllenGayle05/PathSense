@@ -1,0 +1,132 @@
+{
+  "n_files": 16,
+  "span_s": 6.18,
+  "alerts_per_s": 2.59,
+  "gap_ms": {
+    "mean": 412.0,
+    "median": 283.3,
+    "min": 89.7,
+    "max": 1450.8
+  },
+  "gaps_under_300ms": 8,
+  "n_gaps": 15,
+  "bytes": {
+    "min": 66608,
+    "max": 126138,
+    "n_empty": 0
+  },
+  "silence_threshold_dbfs": -40.0,
+  "utterance_duration_file_ms": {
+    "mean": 1599.9,
+    "median": 1509.3,
+    "std": 325.3,
+    "min": 1509.3,
+    "max": 2859.2
+  },
+  "utterance_duration_trimmed_ms": {
+    "mean": 686.5,
+    "median": 598.3,
+    "std": 303.6,
+    "min": 598.3,
+    "max": 1861.5
+  },
+  "mean_utterance_duration_ms": 1599.9,
+  "per_file": [
+    {
+      "file": "alert_20260219162232509539.wav",
+      "tau_file_ms": 1509.3,
+      "tau_ms": 598.3,
+      "bytes": 66608
+    },
+    {
+      "file": "alert_20260219162233003331.wav",
+      "tau_file_ms": 1529.3,
+      "tau_ms": 626.4,
+      "bytes": 67486
+    },
+    {
+      "file": "alert_20260219162233105001.wav",
+      "tau_file_ms": 1509.3,
+      "tau_ms": 598.3,
+      "bytes": 66608
+    },
+    {
+      "file": "alert_20260219162233308430.wav",
+      "tau_file_ms": 1529.3,
+      "tau_ms": 626.4,
+      "bytes": 67486
+    },
+    {
+      "file": "alert_20260219162233580586.wav",
+      "tau_file_ms": 1529.3,
+      "tau_ms": 626.4,
+      "bytes": 67486
+    },
+    {
+      "file": "alert_20260219162233951554.wav",
+      "tau_file_ms": 1529.3,
+      "tau_ms": 626.4,
+      "bytes": 67486
+    },
+    {
+      "file": "alert_20260219162234127815.wav",
+      "tau_file_ms": 1509.3,
+      "tau_ms": 598.3,
+      "bytes": 66608
+    },
+    {
+      "file": "alert_20260219162234377960.wav",
+      "tau_file_ms": 1529.3,
+      "tau_ms": 626.4,
+      "bytes": 67486
+    },
+    {
+      "file": "alert_20260219162234467658.wav",
+      "tau_file_ms": 1509.3,
+      "tau_ms": 606.0,
+      "bytes": 66608
+    },
+    {
+      "file": "alert_20260219162234829073.wav",
+      "tau_file_ms": 1509.3,
+      "tau_ms": 598.3,
+      "bytes": 66608
+    },
+    {
+      "file": "alert_20260219162235250937.wav",
+      "tau_file_ms": 1509.3,
+      "tau_ms": 598.3,
+      "bytes": 66608
+    },
+    {
+      "file": "alert_20260219162236180485.wav",
+      "tau_file_ms": 1509.3,
+      "tau_ms": 598.3,
+      "bytes": 66608
+    },
+    {
+      "file": "alert_20260219162236433430.wav",
+      "tau_file_ms": 1509.3,
+      "tau_ms": 598.3,
+      "bytes": 66608
+    },
+    {
+      "file": "alert_20260219162236955356.wav",
+      "tau_file_ms": 1509.3,
+      "tau_ms": 598.3,
+      "bytes": 66608
+    },
+    {
+      "file": "alert_20260219162237238609.wav",
+      "tau_file_ms": 1509.3,
+      "tau_ms": 598.3,
+      "bytes": 66608
+    },
+    {
+      "file": "alert_20260219162238689373.wav",
+      "tau_file_ms": 2859.2,
+      "tau_ms": 1861.5,
+      "bytes": 126138
+    }
+  ]
+}

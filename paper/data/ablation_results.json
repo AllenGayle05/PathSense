@@ -1,0 +1,39 @@
+{
+  "replay": {
+    "video": "sample_video.mp4",
+    "frames": 375,
+    "duration_s": 15.0,
+    "client_poll_ms": 110,
+    "polled_frames": 137,
+    "measured_utterance_ms": 1599.9
+  },
+  "ablation": [
+    {
+      "configuration": "No stabiliser (speak every polled frame)",
+      "speech_events": 137,
+      "events_per_second": 9.13,
+      "mean_gap_ms": 110.0,
+      "median_gap_ms": 110.0,
+      "utterances_completed": 1,
+      "pct_completed": 0.7
+    },
+    {
+      "configuration": "+ edge-triggered de-duplication",
+      "speech_events": 45,
+      "events_per_second": 3.0,
+      "mean_gap_ms": 335.0,
+      "median_gap_ms": 165.0,
+      "utterances_completed": 2,
+      "pct_completed": 4.4
+    },
+    {
+      "configuration": "+ detection hold (900 ms / 7 misses)",
+      "speech_events": 39,
+      "events_per_second": 2.6,
+      "mean_gap_ms": 385.0,
+      "median_gap_ms": 220.0,
+      "utterances_completed": 3,
+      "pct_completed": 7.7
+    }
+  ]
+}

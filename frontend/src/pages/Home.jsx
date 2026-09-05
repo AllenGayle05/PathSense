@@ -1,139 +1,279 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Video, Camera, BarChart3, Volume2, MapPin } from 'lucide-react'
+import {
+  Video, Camera, BarChart3, Volume2, MapPin, Brain, ShieldCheck,
+  Activity, ArrowRight, ScanLine, Waves, Footprints, Sparkles,
+} from 'lucide-react'
 import ScrollReveal from '../components/ScrollReveal'
 
-export default function Home() {
-  const features = [
-    {
-      icon: BarChart3,
-      title: 'Real-Time Hazard Detection',
-      description: 'Advanced AI instantly identifies potholes and obstacles on your path',
-      color: 'from-cyan-400 to-blue-500',
-    },
-    {
-      icon: Volume2,
-      title: 'Voice Guidance',
-      description: 'Audio alerts guide you safely around detected hazards',
-      color: 'from-emerald-400 to-green-500',
-    },
-    {
-      icon: MapPin,
-      title: 'Rural Road Support',
-      description: 'Works on uneven paths, rural roads, and challenging terrain',
-      color: 'from-purple-400 to-pink-500',
-    },
-  ]
+/**
+ * Home / landing page.
+ *
+ * The hero visual is a stylised depiction of the pipeline -- camera, hazard
+ * understanding, audio guidance, memory -- and is presented as an illustration
+ * rather than as live output. It is explicitly *not* a fake detection readout:
+ * an earlier version drew a bounding box captioned "POTHOLE DETECTED" on a
+ * blank panel, which asserts a result the page has not produced. Real numbers
+ * live on the pages that actually measure them (System Status, Vision Insights,
+ * Path Memory), and the CTA points there.
+ */
+
+const PIPELINE = [
+  {
+    icon: ScanLine,
+    step: 'Capture',
+    title: 'Camera sees the path',
+    body: 'A phone camera streams the road ahead. Frames are analysed continuously, not on demand.',
+    accent: 'from-cyan-400 to-blue-500',
+    ring: 'shadow-[0_0_0_1px_rgba(34,211,238,0.25)]',
+  },
+  {
+    icon: Sparkles,
+    step: 'Understand',
+    title: 'Hazards are identified',
+    body: 'Potholes, people, animals, cycles and vehicles are classified and tracked, so each hazard keeps its identity between frames.',
+    accent: 'from-violet-400 to-fuchsia-500',
+    ring: 'shadow-[0_0_0_1px_rgba(192,132,252,0.25)]',
+  },
+  {
+    icon: Waves,
+    step: 'Speak',
+    title: 'Guidance names it',
+    body: '"Dog on the left. Move right." Short, specific, and scheduled so instructions are not cut off by the next one.',
+    accent: 'from-emerald-400 to-teal-500',
+    ring: 'shadow-[0_0_0_1px_rgba(52,211,153,0.25)]',
+  },
+  {
+    icon: Footprints,
+    step: 'Remember',
+    title: 'The road is learned',
+    body: 'Each hazard is located and stored with its confidence, so a known pothole can be announced before the camera can see it.',
+    accent: 'from-amber-400 to-orange-500',
+    ring: 'shadow-[0_0_0_1px_rgba(251,191,36,0.25)]',
+  },
+]
+
+const DESTINATIONS = [
+  { to: '/webcam', icon: Camera, title: 'Live Camera', blurb: 'Real-time detection and voice guidance' },
+  { to: '/upload', icon: Video, title: 'Upload Video', blurb: 'Analyse a clip with stable tracking' },
+  { to: '/vision-insights', icon: BarChart3, title: 'Vision Insights', blurb: 'Session analytics and safety summaries' },
+  { to: '/path-memory', icon: Brain, title: 'Path Memory', blurb: 'Remembered hazards, map and verification' },
+  { to: '/civic-connect', icon: MapPin, title: 'Civic Connect', blurb: 'Road reports for local authorities' },
+  { to: '/status', icon: Activity, title: 'System Status', blurb: 'Model, camera and service health' },
+]
+
+/** Stylised hero visual: the four pipeline stages as a connected flow. */
+function PipelineVisual() {
+  const [active, setActive] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setActive((a) => (a + 1) % PIPELINE.length), 2600)
+    return () => clearInterval(t)
+  }, [])
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="relative">
+      {/* soft aura */}
+      <div className="pointer-events-none absolute -inset-8 rounded-[2rem] bg-gradient-to-br from-cyan-500/10 via-violet-500/10 to-amber-500/10 blur-3xl" />
 
-      {/* ===== GLOBAL BACKGROUND ===== */}
-      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-[#070b1d] via-[#0b1635] to-[#120a2e]" />
+      <div className="relative rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-white/[0.07] to-white/[0.02] p-2 backdrop-blur-xl">
+        <div className="rounded-[1.4rem] border border-white/[0.06] bg-[#070b18]/80 p-6 sm:p-7">
+          <div className="mb-6 flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">
+              How PathSense thinks
+            </span>
+            <span className="flex gap-1.5">
+              {PIPELINE.map((_, i) => (
+                <span
+                  key={i}
+                  className={`h-1 rounded-full transition-all duration-500 ${
+                    i === active ? 'w-6 bg-cyan-300' : 'w-1.5 bg-white/15'
+                  }`}
+                />
+              ))}
+            </span>
+          </div>
 
-      {/* ===== HERO SECTION ===== */}
-      <section className="relative min-h-screen flex items-center overflow-hidden">
-        {/* Diagonal neon lines (static) */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute -left-40 top-0 w-[2px] h-[140%] bg-cyan-400/40 rotate-12" />
-          <div className="absolute right-20 -top-40 w-[2px] h-[140%] bg-pink-400/40 -rotate-12" />
+          <div className="space-y-2.5">
+            {PIPELINE.map((s, i) => {
+              const Icon = s.icon
+              const on = i === active
+              return (
+                <div
+                  key={s.step}
+                  className={`relative flex items-start gap-4 rounded-2xl border p-4 transition-all duration-500 ${
+                    on
+                      ? `border-white/15 bg-white/[0.06] ${s.ring}`
+                      : 'border-white/[0.05] bg-white/[0.015]'
+                  }`}
+                >
+                  {/* connector */}
+                  {i < PIPELINE.length - 1 && (
+                    <span className="absolute left-[2.15rem] top-[3.4rem] h-[calc(100%-2.2rem)] w-px bg-gradient-to-b from-white/15 to-transparent" />
+                  )}
+
+                  <div
+                    className={`relative z-10 shrink-0 rounded-xl bg-gradient-to-br ${s.accent} p-2.5 transition-transform duration-500 ${
+                      on ? 'scale-105' : 'scale-100 opacity-60'
+                    }`}
+                  >
+                    <Icon className="h-[18px] w-[18px] text-white" />
+                  </div>
+
+                  <div className="min-w-0 pt-0.5">
+                    <p
+                      className={`text-[10px] font-bold uppercase tracking-[0.16em] transition-colors ${
+                        on ? 'text-cyan-300' : 'text-gray-600'
+                      }`}
+                    >
+                      {s.step}
+                    </p>
+                    <p
+                      className={`text-sm font-semibold transition-colors ${
+                        on ? 'text-gray-50' : 'text-gray-400'
+                      }`}
+                    >
+                      {s.title}
+                    </p>
+                    <p
+                      className={`mt-1 text-[12px] leading-relaxed transition-all duration-500 ${
+                        on ? 'max-h-24 text-gray-400 opacity-100' : 'max-h-0 overflow-hidden opacity-0'
+                      }`}
+                    >
+                      {s.body}
+                    </p>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         </div>
+      </div>
 
-        <div className="max-w-7xl mx-auto px-6 w-full">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
+      <p className="mt-3 text-center text-[11px] text-gray-600">
+        Illustration of the processing pipeline
+      </p>
+    </div>
+  )
+}
 
-            {/* LEFT CONTENT */}
+export default function Home() {
+  return (
+    <div className="relative min-h-screen overflow-hidden">
+      {/* ===== BACKGROUND ===== */}
+      <div className="absolute inset-0 -z-10 bg-[#060912]" />
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute left-1/2 top-[-18%] h-[720px] w-[1100px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.14),transparent_65%)]" />
+        <div className="absolute -left-40 top-1/3 h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgba(168,85,247,0.12),transparent_65%)]" />
+        <div className="absolute -right-32 top-1/2 h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.09),transparent_65%)]" />
+        <div
+          className="absolute inset-0 opacity-[0.35]
+                     [background-image:linear-gradient(to_right,rgba(255,255,255,0.028)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.028)_1px,transparent_1px)]
+                     [background-size:64px_64px]
+                     [mask-image:radial-gradient(ellipse_at_50%_0%,black,transparent_72%)]"
+        />
+      </div>
+
+      {/* ===== HERO ===== */}
+      <section className="relative flex min-h-[86vh] items-center pt-24 pb-10">
+        <div className="mx-auto w-full max-w-7xl px-6">
+          <div className="grid grid-cols-1 items-center gap-16 lg:grid-cols-[1.02fr_0.98fr]">
             <div>
-              <h1 className="mb-6 text-5xl md:text-6xl font-bold
-                             bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-500
-                             bg-clip-text text-transparent">
-                Safe Walking <br /> With AI Assistance
-              </h1>
-
-              <p className="text-lg text-gray-400 max-w-xl mb-10">
-                AI-powered assistive system for safe walking on uneven paths.
-                Real-time hazard detection and voice guidance.
-              </p>
-
-              <div className="flex gap-4">
-                <Link to="/upload" className="btn-primary hover-glow flex items-center gap-2">
-                  <Video size={18} />
-                  Upload Video
-                </Link>
-                <Link to="/webcam" className="btn-secondary hover-glow flex items-center gap-2">
-                  <Camera size={18} />
-                  Start Live Camera
-                </Link>
-              </div>
-            </div>
-
-            {/* RIGHT VISUAL – AI VISION PREVIEW */}
-            <div className="relative h-[420px] w-full max-w-md
-                            rounded-2xl border border-cyan-400/20
-                            bg-gradient-to-br from-[#0b1220] to-[#05080f]
-                            shadow-xl overflow-hidden">
-
-              {/* Fake camera feed background */}
-              <div className="absolute inset-0
-                              bg-[linear-gradient(180deg,rgba(255,255,255,0.04)_1px,transparent_1px)]
-                              bg-[size:100%_40px]" />
-
-              {/* Scan line */}
-              <div className="absolute inset-x-0 top-0 h-[2px]
-                              bg-cyan-400/40
-                              animate-softPulse" />
-
-              {/* Ground / path area */}
-              <div className="absolute bottom-0 left-0 right-0 h-1/2
-                              bg-gradient-to-t from-black/60 to-transparent" />
-
-              {/* Bounding box */}
-              <div className="absolute bottom-24 left-20
-                              w-40 h-24
-                              border-2 border-emerald-400
-                              rounded-md
-                              animate-softPulse">
-                <span className="absolute -top-6 left-0
-                                 bg-emerald-500 text-black text-xs
-                                 px-2 py-[2px] rounded">
-                  POTHOLE
+              <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 backdrop-blur">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-400 opacity-75" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-cyan-400" />
+                </span>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-300">
+                  AI assistive navigation
                 </span>
               </div>
 
-              {/* Status text */}
-              <div className="absolute top-4 left-4 text-xs text-cyan-300 space-y-1">
-                <p>● Camera Active</p>
-                <p>● Hazard Detection: ON</p>
-                <p className="text-emerald-400">● Pothole Detected</p>
+              <h1 className="mb-7 text-[2.9rem] font-bold leading-[1.06] tracking-[-0.02em] sm:text-6xl lg:text-[4.1rem]">
+                <span className="text-white">See the road</span>
+                <br />
+                <span className="bg-gradient-to-r from-cyan-300 via-violet-300 to-fuchsia-400 bg-clip-text text-transparent">
+                  before you reach it
+                </span>
+              </h1>
+
+              <p className="mb-10 max-w-xl text-[1.05rem] leading-relaxed text-gray-400">
+                PathSense turns a phone camera into a walking companion — it recognises
+                what is ahead, says which way to move, and remembers the hazards on the
+                roads you walk so it can warn you next time.
+              </p>
+
+              <div className="mb-11 flex flex-wrap items-center gap-4">
+                <Link
+                  to="/webcam"
+                  className="group relative inline-flex items-center gap-2.5 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 px-6 py-3.5 font-semibold text-white shadow-lg shadow-cyan-500/20 transition hover:shadow-xl hover:shadow-cyan-500/30"
+                >
+                  <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+                  <Camera size={18} className="relative" />
+                  <span className="relative">Start Live Camera</span>
+                </Link>
+                <Link
+                  to="/upload"
+                  className="inline-flex items-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.04] px-6 py-3.5 font-semibold text-gray-200 backdrop-blur transition hover:border-white/25 hover:bg-white/[0.08]"
+                >
+                  <Video size={18} />
+                  Upload a Video
+                </Link>
               </div>
 
+              <div className="flex flex-wrap items-center gap-x-7 gap-y-3 text-[13px] text-gray-500">
+                {[
+                  [ShieldCheck, 'Pothole + obstacle detection'],
+                  [Volume2, 'Spoken directional guidance'],
+                  [Brain, 'Remembers hazards by location'],
+                ].map(([Icon, text]) => (
+                  <span key={text} className="inline-flex items-center gap-2">
+                    <Icon className="h-4 w-4 text-cyan-400/70" />
+                    {text}
+                  </span>
+                ))}
+              </div>
             </div>
 
+            <PipelineVisual />
           </div>
         </div>
       </section>
 
-      {/* ===== FEATURES ===== */}
-      <section className="max-w-6xl mx-auto px-6 pb-28">
+      {/* ===== CAPABILITIES ===== */}
+      <section className="relative mx-auto max-w-7xl px-6 pb-28 pt-4">
         <ScrollReveal>
-          <h2 className="text-center mb-14 bg-gradient-to-r from-cyan-400 to-purple-400
-                         bg-clip-text text-transparent">
-            Why PathSense?
-          </h2>
+          <div className="mb-14 max-w-2xl">
+            <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-400/80">
+              Capabilities
+            </p>
+            <h2 className="mb-4 text-4xl font-bold tracking-tight text-white">
+              Built for the road, not the lab
+            </h2>
+            <p className="text-gray-400">
+              Each stage exists because the one before it is not enough on its own.
+            </p>
+          </div>
         </ScrollReveal>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {features.map((feature, idx) => {
-            const Icon = feature.icon
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+          {PIPELINE.map((f, idx) => {
+            const Icon = f.icon
             return (
-              <ScrollReveal key={idx} delay={idx * 0.15}>
-                <div className="card p-8 hover-lift relative overflow-hidden group">
-                  <div className={`absolute inset-0 opacity-0 group-hover:opacity-20
-                                  transition duration-500 bg-gradient-to-br ${feature.color}`} />
-                  <Icon size={42}
-                        className={`mx-auto mb-4 bg-gradient-to-br ${feature.color}
-                                    bg-clip-text text-transparent`} />
-                  <h3 className="mb-2">{feature.title}</h3>
-                  <p className="text-gray-600">{feature.description}</p>
+              <ScrollReveal key={f.step} delay={idx * 0.1}>
+                <div className="group relative h-full overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-7 transition duration-300 hover:-translate-y-1 hover:border-white/15 hover:bg-white/[0.05]">
+                  <div
+                    className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${f.accent} opacity-50 transition group-hover:opacity-100`}
+                  />
+                  <div
+                    className={`mb-5 inline-flex rounded-xl bg-gradient-to-br ${f.accent} p-3 shadow-lg`}
+                  >
+                    <Icon className="h-5 w-5 text-white" />
+                  </div>
+                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-gray-600">
+                    {f.step}
+                  </p>
+                  <h3 className="mb-3 text-lg font-semibold text-gray-50">{f.title}</h3>
+                  <p className="text-[13px] leading-relaxed text-gray-400">{f.body}</p>
                 </div>
               </ScrollReveal>
             )
@@ -141,55 +281,79 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ===== HOW IT WORKS ===== */}
-      <section className="max-w-6xl mx-auto px-6 pb-32">
+      {/* ===== EXPLORE ===== */}
+      <section className="relative mx-auto max-w-7xl px-6 pb-28">
         <ScrollReveal>
-          <h2 className="text-center mb-16 bg-gradient-to-r from-emerald-400 to-cyan-400
-                         bg-clip-text text-transparent">
-            How It Works
-          </h2>
+          <div className="mb-12 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-violet-400/80">
+                Workspace
+              </p>
+              <h2 className="text-4xl font-bold tracking-tight text-white">
+                Explore PathSense
+              </h2>
+            </div>
+            <p className="max-w-sm text-sm text-gray-500">
+              Every part of the system, one click away.
+            </p>
+          </div>
         </ScrollReveal>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-          {[
-            { num: '1', title: 'Upload or Stream', desc: 'Provide a video or use your webcam' },
-            { num: '2', title: 'AI Detection', desc: 'YOLO model detects hazards frame-by-frame' },
-            { num: '3', title: 'Audio Alerts', desc: 'Voice guidance helps avoid obstacles' },
-          ].map((step, idx) => (
-            <ScrollReveal key={idx} delay={idx * 0.15}>
-              <div className="text-center">
-                <div className="inline-flex items-center justify-center w-16 h-16
-                                rounded-full bg-gradient-to-br from-cyan-500 via-purple-500 to-pink-500
-                                text-white font-bold text-xl mb-4">
-                  {step.num}
-                </div>
-                <h3 className="mb-2">{step.title}</h3>
-                <p className="text-gray-600">{step.desc}</p>
-              </div>
-            </ScrollReveal>
-          ))}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {DESTINATIONS.map((d, idx) => {
+            const Icon = d.icon
+            return (
+              <ScrollReveal key={d.to} delay={idx * 0.06}>
+                <Link
+                  to={d.to}
+                  className="group flex h-full items-center gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 transition duration-300 hover:-translate-y-0.5 hover:border-cyan-400/30 hover:bg-white/[0.055]"
+                >
+                  <div className="shrink-0 rounded-xl border border-white/10 bg-white/[0.04] p-3 transition group-hover:border-cyan-400/30 group-hover:bg-cyan-500/10">
+                    <Icon className="h-5 w-5 text-cyan-300" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[15px] font-semibold text-gray-100">{d.title}</h3>
+                    <p className="mt-0.5 truncate text-[12px] text-gray-500">{d.blurb}</p>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-gray-700 transition group-hover:translate-x-1 group-hover:text-cyan-300" />
+                </Link>
+              </ScrollReveal>
+            )
+          })}
         </div>
       </section>
 
-      {/* ===== FINAL CTA ===== */}
-      <section className="text-center pb-24">
+      {/* ===== CTA ===== */}
+      <section className="relative mx-auto max-w-5xl px-6 pb-32">
         <ScrollReveal>
-          <h2 className="mb-6 bg-gradient-to-r from-pink-400 to-purple-400
-                         bg-clip-text text-transparent">
-            Ready to Get Started?
-          </h2>
-
-          <p className="text-gray-600 mb-8">
-            Experience AI-powered path safety today.
-          </p>
-
-          <div className="flex flex-wrap gap-6 justify-center">
-            <Link to="/upload" className="btn-primary hover-glow">
-              Upload Video
-            </Link>
-            <Link to="/status" className="btn-secondary hover-glow">
-              Check System Status
-            </Link>
+          <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.07] to-white/[0.02] p-12 text-center backdrop-blur-xl sm:p-16">
+            <div className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[520px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.18),transparent_70%)]" />
+            <div className="relative">
+              <h2 className="mb-4 text-4xl font-bold tracking-tight text-white sm:text-[2.75rem]">
+                Ready to walk with it?
+              </h2>
+              <p className="mx-auto mb-10 max-w-lg text-gray-400">
+                Open the live camera, allow location, and PathSense starts building
+                your own Path Memory from the first hazard it sees.
+              </p>
+              <div className="flex flex-wrap justify-center gap-4">
+                <Link
+                  to="/webcam"
+                  className="group relative inline-flex items-center gap-2.5 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 px-7 py-3.5 font-semibold text-white shadow-lg shadow-cyan-500/20 transition hover:shadow-xl hover:shadow-cyan-500/30"
+                >
+                  <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+                  <Camera size={18} className="relative" />
+                  <span className="relative">Start Live Camera</span>
+                </Link>
+                <Link
+                  to="/path-memory"
+                  className="inline-flex items-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.04] px-7 py-3.5 font-semibold text-gray-200 backdrop-blur transition hover:border-white/25 hover:bg-white/[0.08]"
+                >
+                  <Brain size={18} />
+                  Open Path Memory
+                </Link>
+              </div>
+            </div>
           </div>
         </ScrollReveal>
       </section>

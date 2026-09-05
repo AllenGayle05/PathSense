@@ -1,0 +1,465 @@
+{
+  "source": {
+    "video": "backend/videos/sample_video.mp4",
+    "frames": 375,
+    "source_fps": 25.0,
+    "detections": 701
+  },
+  "note": "The urgency score is an ordinal proximity proxy built from box area and contact row. It is not metric depth and no depth claim is made. The evaluation clip carries no ground truth, so these are changes in what the rule says, not in whether it is correct.",
+  "urgency_score_distribution": {
+    "n_detections": 701,
+    "mean": 0.371,
+    "median": 0.35,
+    "std": 0.12,
+    "min": 0.167,
+    "max": 0.641,
+    "p25": 0.275,
+    "p75": 0.47
+  },
+  "baseline_deployed_rule": {
+    "frames": 375,
+    "command_switches": 86,
+    "switch_rate_per_second": 5.73,
+    "distinct_runs": 87,
+    "mean_run_frames": 4.31,
+    "median_run_frames": 2,
+    "mean_run_ms": 172.4,
+    "median_run_ms": 80.0,
+    "max_run_frames": 35,
+    "pct_runs_under_250ms": 82.8,
+    "distribution": {
+      "pothole detected": {
+        "frames": 153,
+        "pct": 40.8
+      },
+      "path clear": {
+        "frames": 86,
+        "pct": 22.9
+      },
+      "move right": {
+        "frames": 61,
+        "pct": 16.3
+      },
+      "pothole ahead": {
+        "frames": 61,
+        "pct": 16.3
+      },
+      "move left": {
+        "frames": 14,
+        "pct": 3.7
+      }
+    },
+    "pct_actionable": 36.3,
+    "pct_uninformative": 40.8
+  },
+  "lambda_sweep_floor_0": {
+    "lambda=0.00": {
+      "frames": 375,
+      "command_switches": 99,
+      "switch_rate_per_second": 6.6,
+      "distinct_runs": 100,
+      "mean_run_frames": 3.75,
+      "median_run_frames": 2.0,
+      "mean_run_ms": 150.0,
+      "median_run_ms": 80.0,
+      "max_run_frames": 23,
+      "pct_runs_under_250ms": 82.0,
+      "distribution": {
+        "pothole detected": {
+          "frames": 100,
+          "pct": 26.7
+        },
+        "move right": {
+          "frames": 98,
+          "pct": 26.1
+        },
+        "path clear": {
+          "frames": 86,
+          "pct": 22.9
+        },
+        "pothole ahead": {
+          "frames": 61,
+          "pct": 16.3
+        },
+        "move left": {
+          "frames": 30,
+          "pct": 8.0
+        }
+      },
+      "pct_actionable": 50.4,
+      "pct_uninformative": 26.7
+    },
+    "lambda=0.25": {
+      "frames": 375,
+      "command_switches": 101,
+      "switch_rate_per_second": 6.73,
+      "distinct_runs": 102,
+      "mean_run_frames": 3.68,
+      "median_run_frames": 2.0,
+      "mean_run_ms": 147.1,
+      "median_run_ms": 80.0,
+      "max_run_frames": 23,
+      "pct_runs_under_250ms": 82.4,
+      "distribution": {
+        "move right": {
+          "frames": 99,
+          "pct": 26.4
+        },
+        "pothole detected": {
+          "frames": 97,
+          "pct": 25.9
+        },
+        "path clear": {
+          "frames": 86,
+          "pct": 22.9
+        },
+        "pothole ahead": {
+          "frames": 61,
+          "pct": 16.3
+        },
+        "move left": {
+          "frames": 32,
+          "pct": 8.5
+        }
+      },
+      "pct_actionable": 51.2,
+      "pct_uninformative": 25.9
+    },
+    "lambda=0.50": {
+      "frames": 375,
+      "command_switches": 99,
+      "switch_rate_per_second": 6.6,
+      "distinct_runs": 100,
+      "mean_run_frames": 3.75,
+      "median_run_frames": 2.0,
+      "mean_run_ms": 150.0,
+      "median_run_ms": 80.0,
+      "max_run_frames": 23,
+      "pct_runs_under_250ms": 82.0,
+      "distribution": {
+        "move right": {
+          "frames": 100,
+          "pct": 26.7
+        },
+        "pothole detected": {
+          "frames": 95,
+          "pct": 25.3
+        },
+        "path clear": {
+          "frames": 86,
+          "pct": 22.9
+        },
+        "pothole ahead": {
+          "frames": 61,
+          "pct": 16.3
+        },
+        "move left": {
+          "frames": 33,
+          "pct": 8.8
+        }
+      },
+      "pct_actionable": 51.7,
+      "pct_uninformative": 25.3
+    },
+    "lambda=0.75": {
+      "frames": 375,
+      "command_switches": 99,
+      "switch_rate_per_second": 6.6,
+      "distinct_runs": 100,
+      "mean_run_frames": 3.75,
+      "median_run_frames": 2.0,
+      "mean_run_ms": 150.0,
+      "median_run_ms": 80.0,
+      "max_run_frames": 23,
+      "pct_runs_under_250ms": 82.0,
+      "distribution": {
+        "move right": {
+          "frames": 100,
+          "pct": 26.7
+        },
+        "pothole detected": {
+          "frames": 95,
+          "pct": 25.3
+        },
+        "path clear": {
+          "frames": 86,
+          "pct": 22.9
+        },
+        "pothole ahead": {
+          "frames": 61,
+          "pct": 16.3
+        },
+        "move left": {
+          "frames": 33,
+          "pct": 8.8
+        }
+      },
+      "pct_actionable": 51.7,
+      "pct_uninformative": 25.3
+    },
+    "lambda=1.00": {
+      "frames": 375,
+      "command_switches": 100,
+      "switch_rate_per_second": 6.67,
+      "distinct_runs": 101,
+      "mean_run_frames": 3.71,
+      "median_run_frames": 2,
+      "mean_run_ms": 148.5,
+      "median_run_ms": 80.0,
+      "max_run_frames": 26,
+      "pct_runs_under_250ms": 84.2,
+      "distribution": {
+        "move right": {
+          "frames": 108,
+          "pct": 28.8
+        },
+        "pothole detected": {
+          "frames": 87,
+          "pct": 23.2
+        },
+        "path clear": {
+          "frames": 86,
+          "pct": 22.9
+        },
+        "pothole ahead": {
+          "frames": 61,
+          "pct": 16.3
+        },
+        "move left": {
+          "frames": 33,
+          "pct": 8.8
+        }
+      },
+      "pct_actionable": 53.9,
+      "pct_uninformative": 23.2
+    }
+  },
+  "floor_sweep_lambda_0.5": {
+    "floor=0.00": {
+      "frames": 375,
+      "command_switches": 99,
+      "switch_rate_per_second": 6.6,
+      "distinct_runs": 100,
+      "mean_run_frames": 3.75,
+      "median_run_frames": 2.0,
+      "mean_run_ms": 150.0,
+      "median_run_ms": 80.0,
+      "max_run_frames": 23,
+      "pct_runs_under_250ms": 82.0,
+      "distribution": {
+        "move right": {
+          "frames": 100,
+          "pct": 26.7
+        },
+        "pothole detected": {
+          "frames": 95,
+          "pct": 25.3
+        },
+        "path clear": {
+          "frames": 86,
+          "pct": 22.9
+        },
+        "pothole ahead": {
+          "frames": 61,
+          "pct": 16.3
+        },
+        "move left": {
+          "frames": 33,
+          "pct": 8.8
+        }
+      },
+      "pct_actionable": 51.7,
+      "pct_uninformative": 25.3
+    },
+    "floor=0.15": {
+      "frames": 375,
+      "command_switches": 99,
+      "switch_rate_per_second": 6.6,
+      "distinct_runs": 100,
+      "mean_run_frames": 3.75,
+      "median_run_frames": 2.0,
+      "mean_run_ms": 150.0,
+      "median_run_ms": 80.0,
+      "max_run_frames": 23,
+      "pct_runs_under_250ms": 82.0,
+      "distribution": {
+        "move right": {
+          "frames": 100,
+          "pct": 26.7
+        },
+        "pothole detected": {
+          "frames": 95,
+          "pct": 25.3
+        },
+        "path clear": {
+          "frames": 86,
+          "pct": 22.9
+        },
+        "pothole ahead": {
+          "frames": 61,
+          "pct": 16.3
+        },
+        "move left": {
+          "frames": 33,
+          "pct": 8.8
+        }
+      },
+      "pct_actionable": 51.7,
+      "pct_uninformative": 25.3
+    },
+    "floor=0.25": {
+      "frames": 375,
+      "command_switches": 96,
+      "switch_rate_per_second": 6.4,
+      "distinct_runs": 97,
+      "mean_run_frames": 3.87,
+      "median_run_frames": 2,
+      "mean_run_ms": 154.6,
+      "median_run_ms": 80.0,
+      "max_run_frames": 23,
+      "pct_runs_under_250ms": 81.4,
+      "distribution": {
+        "move right": {
+          "frames": 101,
+          "pct": 26.9
+        },
+        "pothole detected": {
+          "frames": 92,
+          "pct": 24.5
+        },
+        "path clear": {
+          "frames": 92,
+          "pct": 24.5
+        },
+        "pothole ahead": {
+          "frames": 56,
+          "pct": 14.9
+        },
+        "move left": {
+          "frames": 34,
+          "pct": 9.1
+        }
+      },
+      "pct_actionable": 50.9,
+      "pct_uninformative": 24.5
+    },
+    "floor=0.35": {
+      "frames": 375,
+      "command_switches": 88,
+      "switch_rate_per_second": 5.87,
+      "distinct_runs": 89,
+      "mean_run_frames": 4.21,
+      "median_run_frames": 2,
+      "mean_run_ms": 168.5,
+      "median_run_ms": 80.0,
+      "max_run_frames": 69,
+      "pct_runs_under_250ms": 84.3,
+      "distribution": {
+        "path clear": {
+          "frames": 123,
+          "pct": 32.8
+        },
+        "move right": {
+          "frames": 106,
+          "pct": 28.3
+        },
+        "pothole detected": {
+          "frames": 81,
+          "pct": 21.6
+        },
+        "pothole ahead": {
+          "frames": 35,
+          "pct": 9.3
+        },
+        "move left": {
+          "frames": 30,
+          "pct": 8.0
+        }
+      },
+      "pct_actionable": 45.6,
+      "pct_uninformative": 21.6
+    },
+    "floor=0.45": {
+      "frames": 375,
+      "command_switches": 93,
+      "switch_rate_per_second": 6.2,
+      "distinct_runs": 94,
+      "mean_run_frames": 3.99,
+      "median_run_frames": 2.0,
+      "mean_run_ms": 159.6,
+      "median_run_ms": 80.0,
+      "max_run_frames": 69,
+      "pct_runs_under_250ms": 80.9,
+      "distribution": {
+        "path clear": {
+          "frames": 191,
+          "pct": 50.9
+        },
+        "move right": {
+          "frames": 96,
+          "pct": 25.6
+        },
+        "pothole detected": {
+          "frames": 49,
+          "pct": 13.1
+        },
+        "move left": {
+          "frames": 31,
+          "pct": 8.3
+        },
+        "pothole ahead": {
+          "frames": 8,
+          "pct": 2.1
+        }
+      },
+      "pct_actionable": 36.0,
+      "pct_uninformative": 13.1
+    }
+  },
+  "selected_config": {
+    "lambda_area": 0.5,
+    "urgency_floor": 0.35
+  },
+  "selected_rule": {
+    "frames": 375,
+    "command_switches": 88,
+    "switch_rate_per_second": 5.87,
+    "distinct_runs": 89,
+    "mean_run_frames": 4.21,
+    "median_run_frames": 2,
+    "mean_run_ms": 168.5,
+    "median_run_ms": 80.0,
+    "max_run_frames": 69,
+    "pct_runs_under_250ms": 84.3,
+    "distribution": {
+      "path clear": {
+        "frames": 123,
+        "pct": 32.8
+      },
+      "move right": {
+        "frames": 106,
+        "pct": 28.3
+      },
+      "pothole detected": {
+        "frames": 81,
+        "pct": 21.6
+      },
+      "pothole ahead": {
+        "frames": 35,
+        "pct": 9.3
+      },
+      "move left": {
+        "frames": 30,
+        "pct": 8.0
+      }
+    },
+    "pct_actionable": 45.6,
+    "pct_uninformative": 21.6
+  },
+  "delta_vs_baseline": {
+    "mean_run_ms": -3.9,
+    "switch_rate_per_second": 0.14,
+    "pct_uninformative": -19.2,
+    "pct_actionable": 9.3
+  }
+}

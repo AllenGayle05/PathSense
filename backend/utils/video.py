@@ -19,8 +19,17 @@ def process_video(status, input_path):
             return
 
         # We'll initialize the writer after reading the first frame to ensure correct frame size
-        # Ensure outputs directory exists (explicit project-relative path)
-        outputs_dir = os.path.join(os.getcwd(), "backend", "outputs")
+        # Ensure outputs directory exists.
+        #
+        # This was previously built from os.getcwd() plus a literal "backend",
+        # so the output landed in a different place depending on the directory
+        # uvicorn was launched from -- and created a spurious backend/backend/
+        # tree when launched from inside backend/. Deriving it from this
+        # module's own location makes it independent of the launch directory,
+        # matching how backend/app.py resolves its paths.
+        outputs_dir = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "outputs")
         os.makedirs(outputs_dir, exist_ok=True)
 
         writer = None

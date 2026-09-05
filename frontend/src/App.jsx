@@ -7,28 +7,8 @@ import UploadVideo from './pages/UploadVideo'
 import LiveWebcam from './pages/LiveWebcam'
 import Status from './pages/Status'
 import VisionInsights from './pages/VisionInsights'
+import PathMemory from './pages/PathMemory'
 import CivicConnect from './pages/CivicConnect'
-
-/**
- * Dashboard animation wrapper
- * (Only affects Home page)
- */
-function AnimatedDashboard({ children }) {
-  return (
-    <div className="relative overflow-hidden">
-      {/* Soft animated background ring */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <div className="w-[420px] h-[420px] rounded-full border-4 border-cyan-400/30 animate-pulse"></div>
-        <div className="absolute w-[520px] h-[520px] rounded-full border border-purple-400/20 animate-spin-slow"></div>
-      </div>
-
-      {/* Actual dashboard content */}
-      <div className="relative z-10">
-        {children}
-      </div>
-    </div>
-  )
-}
 
 export default function App() {
   return (
@@ -39,13 +19,15 @@ export default function App() {
         <main className="flex-1">
           <Routes>
             {/* HOME / DASHBOARD (enhanced animation only here) */}
+            {/* Home brings its own background treatment, so the decorative
+                ring overlay is no longer applied over it -- two competing
+                background layers read as visual noise on a landing page. The
+                route itself is unchanged. */}
             <Route
               path="/"
               element={
                 <PageTransition>
-                  <AnimatedDashboard>
-                    <Home />
-                  </AnimatedDashboard>
+                  <Home />
                 </PageTransition>
               }
             />
@@ -80,6 +62,14 @@ export default function App() {
               element={
                 <PageTransition>
                   <VisionInsights />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/path-memory"
+              element={
+                <PageTransition>
+                  <PathMemory />
                 </PageTransition>
               }
             />

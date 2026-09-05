@@ -1,0 +1,21 @@
+{
+  "tts": {
+    "measured_separately": true
+  },
+  "guidance_stability": {
+    "frames": 375,
+    "command_switches": 86,
+    "switch_rate_per_frame": 0.2299,
+    "switch_rate_per_second_at_25fps": 5.73,
+    "distinct_runs": 87,
+    "run_length_frames": {
+      "mean": 4.31,
+      "median": 2,
+      "min": 1,
+      "max": 35
+    },
+    "mean_run_duration_ms_at_25fps": 172.4,
+    "runs_shorter_than_250ms": 72,
+    "pct_runs_shorter_than_250ms": 82.8
+  }
+}

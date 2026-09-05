@@ -1,0 +1,52 @@
+{
+  "device": "CPU i7-12650HX",
+  "weights": "best.pt (YOLOv8n, 3.01M params)",
+  "conf": 0.35,
+  "iou": 0.45,
+  "sweep": [
+    {
+      "imgsz": 320,
+      "frames": 375,
+      "mean_ms": 16.25,
+      "median_ms": 15.77,
+      "p95_ms": 20.54,
+      "fps_every_frame": 61.54,
+      "fps_one_in_three": 184.63,
+      "total_detections": 861,
+      "mean_det_per_frame": 2.296
+    },
+    {
+      "imgsz": 416,
+      "frames": 375,
+      "mean_ms": 29.08,
+      "median_ms": 22.47,
+      "p95_ms": 48.72,
+      "fps_every_frame": 34.39,
+      "fps_one_in_three": 103.17,
+      "total_detections": 847,
+      "mean_det_per_frame": 2.259
+    },
+    {
+      "imgsz": 512,
+      "frames": 375,
+      "mean_ms": 31.54,
+      "median_ms": 26.61,
+      "p95_ms": 55.6,
+      "fps_every_frame": 31.71,
+      "fps_one_in_three": 95.12,
+      "total_detections": 1055,
+      "mean_det_per_frame": 2.813
+    },
+    {
+      "imgsz": 640,
+      "frames": 375,
+      "mean_ms": 34.42,
+      "median_ms": 34.06,
+      "p95_ms": 40.24,
+      "fps_every_frame": 29.05,
+      "fps_one_in_three": 87.15,
+      "total_detections": 701,
+      "mean_det_per_frame": 1.869
+    }
+  ]
+}

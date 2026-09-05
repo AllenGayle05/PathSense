@@ -12,6 +12,7 @@ export default function Navbar() {
     { name: 'Upload Video', path: '/upload' },
     { name: 'Live Webcam', path: '/webcam' },
     { name: 'Vision Insights', path: '/vision-insights' },
+    { name: 'Path Memory', path: '/path-memory' },
     { name: 'Civic Connect', path: '/civic-connect' },
     { name: 'System Status', path: '/status' },
   ]

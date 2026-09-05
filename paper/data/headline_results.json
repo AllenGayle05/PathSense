@@ -1,0 +1,215 @@
+{
+  "tau": {
+    "sentence_file_ms": 1631.1,
+    "sentence_trimmed_ms": 739.6,
+    "word_file_ms": 1301.8,
+    "word_trimmed_ms": 436.2,
+    "tone_file_ms": 167.0,
+    "tone_trimmed_ms": 166.1,
+    "sapi5_padding_ms": 891.5,
+    "n_speech_measurements": 80,
+    "sentence_file_range": [
+      1194.4,
+      2409.2
+    ],
+    "sentence_file_std": 308.0,
+    "ratio_sentence_over_tone_file": 9.77,
+    "ratio_sentence_over_tone_trimmed": 4.45,
+    "ratio_sentence_over_word_trimmed": 1.7,
+    "live_session_mean_ms": 1599.9,
+    "sweep_vs_live_pct_diff": 2.0,
+    "by_rate": {
+      "sentence@120wpm": {
+        "n": 10,
+        "mean": 932.1,
+        "median": 882.3,
+        "std": 154.3,
+        "min": 752.7,
+        "max": 1194.3
+      },
+      "sentence@150wpm": {
+        "n": 10,
+        "mean": 766.6,
+        "median": 725.4,
+        "std": 134.1,
+        "min": 598.3,
+        "max": 993.0
+      },
+      "sentence@180wpm": {
+        "n": 10,
+        "mean": 664.9,
+        "median": 633.3,
+        "std": 108.7,
+        "min": 521.5,
+        "max": 838.5
+      },
+      "sentence@200wpm": {
+        "n": 10,
+        "mean": 594.7,
+        "median": 567.2,
+        "std": 102.7,
+        "min": 463.4,
+        "max": 768.6
+      },
+      "word@120wpm": {
+        "n": 10,
+        "mean": 555.6,
+        "median": 544.8,
+        "std": 105.3,
+        "min": 400.4,
+        "max": 744.4
+      },
+      "word@150wpm": {
+        "n": 10,
+        "mean": 453.0,
+        "median": 448.1,
+        "std": 85.9,
+        "min": 315.8,
+        "max": 587.9
+      },
+      "word@180wpm": {
+        "n": 10,
+        "mean": 383.3,
+        "median": 374.0,
+        "std": 80.7,
+        "min": 273.1,
+        "max": 522.4
+      },
+      "word@200wpm": {
+        "n": 10,
+        "mean": 353.1,
+        "median": 353.9,
+        "std": 71.7,
+        "min": 241.5,
+        "max": 469.4
+      }
+    },
+    "voices": [
+      "Microsoft David Desktop - English (United States)",
+      "Microsoft Zira Desktop - English (United States)"
+    ]
+  },
+  "guidance_rule": {
+    "baseline_mean_run_ms": 172.4,
+    "baseline_switches_per_s": 5.73,
+    "baseline_pct_uninformative": 40.8,
+    "baseline_pct_actionable": 36.3,
+    "urgency_config": {
+      "lambda_area": 0.5,
+      "urgency_floor": 0.35
+    },
+    "urgency_mean_run_ms": 168.5,
+    "urgency_switches_per_s": 5.87,
+    "urgency_pct_uninformative": 21.6,
+    "urgency_pct_actionable": 45.6,
+    "urgency_score_distribution": {
+      "n_detections": 701,
+      "mean": 0.371,
+      "median": 0.35,
+      "std": 0.12,
+      "min": 0.167,
+      "max": 0.641,
+      "p25": 0.275,
+      "p75": 0.47
+    },
+    "delta": {
+      "mean_run_ms": -3.9,
+      "switch_rate_per_second": 0.14,
+      "pct_uninformative": -19.2,
+      "pct_actionable": 9.3
+    }
+  },
+  "schedulers": {
+    "deployed_no_scheduler": {
+      "speech_events": 137,
+      "events_per_second": 9.13,
+      "mean_gap_ms": 110.0,
+      "uninterrupted": 1,
+      "pct_uninterrupted": 0.7,
+      "valid": 1,
+      "pct_valid": 0.7,
+      "valid_per_second": 0.07,
+      "command_runs": 45,
+      "runs_announced": 45,
+      "pct_runs_announced": 100.0,
+      "mean_onset_latency_ms": 0.0,
+      "scheduler": "none (speak every poll)"
+    },
+    "deployed_fixed_stabiliser": {
+      "speech_events": 39,
+      "events_per_second": 2.6,
+      "mean_gap_ms": 385.0,
+      "uninterrupted": 2,
+      "pct_uninterrupted": 5.1,
+      "valid": 1,
+      "pct_valid": 2.6,
+      "valid_per_second": 0.07,
+      "command_runs": 45,
+      "runs_announced": 42,
+      "pct_runs_announced": 93.3,
+      "mean_onset_latency_ms": 188.6,
+      "scheduler": "fixed stabiliser (900 ms / 7)"
+    },
+    "tone_fixed_stabiliser": {
+      "speech_events": 24,
+      "events_per_second": 1.6,
+      "mean_gap_ms": 636.1,
+      "uninterrupted": 21,
+      "pct_uninterrupted": 87.5,
+      "valid": 14,
+      "pct_valid": 58.3,
+      "valid_per_second": 0.93,
+      "command_runs": 42,
+      "runs_announced": 39,
+      "pct_runs_announced": 92.9,
+      "mean_onset_latency_ms": 1991.3,
+      "scheduler": "fixed stabiliser (900 ms / 7)"
+    },
+    "tone_governor_alpha_0": {
+      "speech_events": 36,
+      "events_per_second": 2.4,
+      "mean_gap_ms": 424.3,
+      "uninterrupted": 36,
+      "pct_uninterrupted": 100.0,
+      "valid": 26,
+      "pct_valid": 72.2,
+      "valid_per_second": 1.73,
+      "command_runs": 42,
+      "runs_announced": 42,
+      "pct_runs_announced": 100.0,
+      "mean_onset_latency_ms": 151.9,
+      "scheduler": "governor alpha=0.00",
+      "alpha": 0.0,
+      "dwell_ms": 0.0,
+      "blocked_by_dwell": 0,
+      "deferred_by_refractory": 10
+    },
+    "tone_governor_alpha_075": {
+      "speech_events": 17,
+      "events_per_second": 1.13,
+      "mean_gap_ms": 935.0,
+      "uninterrupted": 17,
+      "pct_uninterrupted": 100.0,
+      "valid": 16,
+      "pct_valid": 94.1,
+      "valid_per_second": 1.07,
+      "command_runs": 42,
+      "runs_announced": 35,
+      "pct_runs_announced": 83.3,
+      "mean_onset_latency_ms": 1065.4,
+      "scheduler": "governor alpha=0.75",
+      "alpha": 0.75,
+      "dwell_ms": 103.0,
+      "blocked_by_dwell": 52,
+      "deferred_by_refractory": 1
+    },
+    "validity_gain_factor": 27.8,
+    "validity_gain_factor_alpha075": 36.2
+  },
+  "detector": {
+    "inference_mean_ms": 48.77,
+    "e2e_mean_ms": 51.81,
+    "fps": 19.3,
+    "detections": 701
+  }
+}

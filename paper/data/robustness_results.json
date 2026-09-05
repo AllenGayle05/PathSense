@@ -1,0 +1,480 @@
+{
+  "note": "All three checks replay the same cached perception pass. The within-clip segment spread is a spread across parts of ONE clip and must never be reported as an across-clip confidence interval.",
+  "boundary_effect_warning": "The last speech event in any window has nothing following it, so it always scores as uninterrupted. In short windows with few events this inflates pct_valid substantially: the 5-segment deployed mean (17.4 %) is an artefact of this and is NOT comparable to the whole-clip figure (2.6 %). Segment values are only comparable BETWEEN configurations under the same segmentation, never against the whole-clip result. The same caveat applies, more weakly, to the 880 ms row of the capture sweep, which yields few events.",
+  "tau_used": {
+    "sentence_mean_ms": 1674.8,
+    "earcon_mean_ms": 167.0
+  },
+  "capture_rate_sweep": {
+    "55ms": {
+      "capture_period_ms": 55,
+      "effective_fps": 18.18,
+      "polls": 273,
+      "command_lifetime_on_grid_ms": 200.2,
+      "deployed_sentence_fixed": {
+        "speech_events": 61,
+        "events_per_second": 4.07,
+        "valid": 0,
+        "pct_valid": 0.0,
+        "valid_per_second": 0.0,
+        "command_runs": 75,
+        "pct_runs_announced": 90.7,
+        "mean_onset_latency_ms": 265.3
+      },
+      "earcon_governor_a0": {
+        "speech_events": 46,
+        "events_per_second": 3.07,
+        "valid": 16,
+        "pct_valid": 34.8,
+        "valid_per_second": 1.07,
+        "command_runs": 73,
+        "pct_runs_announced": 97.3,
+        "mean_onset_latency_ms": 275.0
+      },
+      "earcon_governor_a075": {
+        "speech_events": 18,
+        "events_per_second": 1.2,
+        "valid": 10,
+        "pct_valid": 55.6,
+        "valid_per_second": 0.67,
+        "command_runs": 73,
+        "pct_runs_announced": 86.3,
+        "mean_onset_latency_ms": 1445.7
+      }
+    },
+    "110ms": {
+      "capture_period_ms": 110,
+      "effective_fps": 9.09,
+      "polls": 137,
+      "command_lifetime_on_grid_ms": 334.9,
+      "deployed_sentence_fixed": {
+        "speech_events": 39,
+        "events_per_second": 2.6,
+        "valid": 1,
+        "pct_valid": 2.6,
+        "valid_per_second": 0.07,
+        "command_runs": 45,
+        "pct_runs_announced": 93.3,
+        "mean_onset_latency_ms": 188.6
+      },
+      "earcon_governor_a0": {
+        "speech_events": 36,
+        "events_per_second": 2.4,
+        "valid": 26,
+        "pct_valid": 72.2,
+        "valid_per_second": 1.73,
+        "command_runs": 42,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 151.9
+      },
+      "earcon_governor_a075": {
+        "speech_events": 17,
+        "events_per_second": 1.13,
+        "valid": 16,
+        "pct_valid": 94.1,
+        "valid_per_second": 1.07,
+        "command_runs": 42,
+        "pct_runs_announced": 83.3,
+        "mean_onset_latency_ms": 1065.4
+      }
+    },
+    "220ms": {
+      "capture_period_ms": 220,
+      "effective_fps": 4.55,
+      "polls": 69,
+      "command_lifetime_on_grid_ms": 690.0,
+      "deployed_sentence_fixed": {
+        "speech_events": 20,
+        "events_per_second": 1.33,
+        "valid": 0,
+        "pct_valid": 0.0,
+        "valid_per_second": 0.0,
+        "command_runs": 22,
+        "pct_runs_announced": 95.5,
+        "mean_onset_latency_ms": 303.8
+      },
+      "earcon_governor_a0": {
+        "speech_events": 24,
+        "events_per_second": 1.6,
+        "valid": 24,
+        "pct_valid": 100.0,
+        "valid_per_second": 1.6,
+        "command_runs": 24,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 0.0
+      },
+      "earcon_governor_a075": {
+        "speech_events": 17,
+        "events_per_second": 1.13,
+        "valid": 17,
+        "pct_valid": 100.0,
+        "valid_per_second": 1.13,
+        "command_runs": 24,
+        "pct_runs_announced": 91.7,
+        "mean_onset_latency_ms": 640.0
+      }
+    },
+    "440ms": {
+      "capture_period_ms": 440,
+      "effective_fps": 2.27,
+      "polls": 35,
+      "command_lifetime_on_grid_ms": 1283.3,
+      "deployed_sentence_fixed": {
+        "speech_events": 12,
+        "events_per_second": 0.8,
+        "valid": 2,
+        "pct_valid": 16.7,
+        "valid_per_second": 0.13,
+        "command_runs": 12,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 256.7
+      },
+      "earcon_governor_a0": {
+        "speech_events": 19,
+        "events_per_second": 1.27,
+        "valid": 19,
+        "pct_valid": 100.0,
+        "valid_per_second": 1.27,
+        "command_runs": 19,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 0.0
+      },
+      "earcon_governor_a075": {
+        "speech_events": 8,
+        "events_per_second": 0.53,
+        "valid": 8,
+        "pct_valid": 100.0,
+        "valid_per_second": 0.53,
+        "command_runs": 19,
+        "pct_runs_announced": 78.9,
+        "mean_onset_latency_ms": 2522.7
+      }
+    },
+    "880ms": {
+      "capture_period_ms": 880,
+      "effective_fps": 1.14,
+      "polls": 18,
+      "command_lifetime_on_grid_ms": 2640.0,
+      "deployed_sentence_fixed": {
+        "speech_events": 5,
+        "events_per_second": 0.33,
+        "valid": 1,
+        "pct_valid": 20.0,
+        "valid_per_second": 0.07,
+        "command_runs": 6,
+        "pct_runs_announced": 83.3,
+        "mean_onset_latency_ms": 0.0
+      },
+      "earcon_governor_a0": {
+        "speech_events": 14,
+        "events_per_second": 0.93,
+        "valid": 14,
+        "pct_valid": 100.0,
+        "valid_per_second": 0.93,
+        "command_runs": 14,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 0.0
+      },
+      "earcon_governor_a075": {
+        "speech_events": 2,
+        "events_per_second": 0.13,
+        "valid": 2,
+        "pct_valid": 100.0,
+        "valid_per_second": 0.13,
+        "command_runs": 14,
+        "pct_runs_announced": 35.7,
+        "mean_onset_latency_ms": 5280.0
+      }
+    }
+  },
+  "capture_rate_finding": {
+    "deployed_valid_by_period": {
+      "55ms": 0.0,
+      "110ms": 2.6,
+      "220ms": 0.0,
+      "440ms": 16.7,
+      "880ms": 20.0
+    },
+    "governor_valid_by_period": {
+      "55ms": 34.8,
+      "110ms": 72.2,
+      "220ms": 100.0,
+      "440ms": 100.0,
+      "880ms": 100.0
+    },
+    "command_lifetime_by_period": {
+      "55ms": 200.2,
+      "110ms": 334.9,
+      "220ms": 690.0,
+      "440ms": 1283.3,
+      "880ms": 2640.0
+    }
+  },
+  "tau_condition_sweep": {
+    "David@120wpm": {
+      "voice": "David",
+      "rate_wpm": 120,
+      "tau_sentence_mean_ms": 2077.3,
+      "deployed_sentence_fixed": {
+        "speech_events": 39,
+        "events_per_second": 2.6,
+        "valid": 0,
+        "pct_valid": 0.0,
+        "valid_per_second": 0.0,
+        "command_runs": 45,
+        "pct_runs_announced": 93.3,
+        "mean_onset_latency_ms": 188.6
+      },
+      "earcon_governor_a0": {
+        "speech_events": 36,
+        "events_per_second": 2.4,
+        "valid": 26,
+        "pct_valid": 72.2,
+        "valid_per_second": 1.73,
+        "command_runs": 42,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 151.9
+      }
+    },
+    "David@150wpm": {
+      "voice": "David",
+      "rate_wpm": 150,
+      "tau_sentence_mean_ms": 1691.3,
+      "deployed_sentence_fixed": {
+        "speech_events": 39,
+        "events_per_second": 2.6,
+        "valid": 0,
+        "pct_valid": 0.0,
+        "valid_per_second": 0.0,
+        "command_runs": 45,
+        "pct_runs_announced": 93.3,
+        "mean_onset_latency_ms": 188.6
+      },
+      "earcon_governor_a0": {
+        "speech_events": 36,
+        "events_per_second": 2.4,
+        "valid": 26,
+        "pct_valid": 72.2,
+        "valid_per_second": 1.73,
+        "command_runs": 42,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 151.9
+      }
+    },
+    "David@180wpm": {
+      "voice": "David",
+      "rate_wpm": 180,
+      "tau_sentence_mean_ms": 1488.3,
+      "deployed_sentence_fixed": {
+        "speech_events": 39,
+        "events_per_second": 2.6,
+        "valid": 1,
+        "pct_valid": 2.6,
+        "valid_per_second": 0.07,
+        "command_runs": 45,
+        "pct_runs_announced": 93.3,
+        "mean_onset_latency_ms": 188.6
+      },
+      "earcon_governor_a0": {
+        "speech_events": 36,
+        "events_per_second": 2.4,
+        "valid": 26,
+        "pct_valid": 72.2,
+        "valid_per_second": 1.73,
+        "command_runs": 42,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 151.9
+      }
+    },
+    "David@200wpm": {
+      "voice": "David",
+      "rate_wpm": 200,
+      "tau_sentence_mean_ms": 1336.3,
+      "deployed_sentence_fixed": {
+        "speech_events": 39,
+        "events_per_second": 2.6,
+        "valid": 1,
+        "pct_valid": 2.6,
+        "valid_per_second": 0.07,
+        "command_runs": 45,
+        "pct_runs_announced": 93.3,
+        "mean_onset_latency_ms": 188.6
+      },
+      "earcon_governor_a0": {
+        "speech_events": 36,
+        "events_per_second": 2.4,
+        "valid": 26,
+        "pct_valid": 72.2,
+        "valid_per_second": 1.73,
+        "command_runs": 42,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 151.9
+      }
+    },
+    "Zira@120wpm": {
+      "voice": "Zira",
+      "rate_wpm": 120,
+      "tau_sentence_mean_ms": 2027.3,
+      "deployed_sentence_fixed": {
+        "speech_events": 39,
+        "events_per_second": 2.6,
+        "valid": 0,
+        "pct_valid": 0.0,
+        "valid_per_second": 0.0,
+        "command_runs": 45,
+        "pct_runs_announced": 93.3,
+        "mean_onset_latency_ms": 188.6
+      },
+      "earcon_governor_a0": {
+        "speech_events": 36,
+        "events_per_second": 2.4,
+        "valid": 26,
+        "pct_valid": 72.2,
+        "valid_per_second": 1.73,
+        "command_runs": 42,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 151.9
+      }
+    },
+    "Zira@150wpm": {
+      "voice": "Zira",
+      "rate_wpm": 150,
+      "tau_sentence_mean_ms": 1658.3,
+      "deployed_sentence_fixed": {
+        "speech_events": 39,
+        "events_per_second": 2.6,
+        "valid": 1,
+        "pct_valid": 2.6,
+        "valid_per_second": 0.07,
+        "command_runs": 45,
+        "pct_runs_announced": 93.3,
+        "mean_onset_latency_ms": 188.6
+      },
+      "earcon_governor_a0": {
+        "speech_events": 36,
+        "events_per_second": 2.4,
+        "valid": 26,
+        "pct_valid": 72.2,
+        "valid_per_second": 1.73,
+        "command_runs": 42,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 151.9
+      }
+    },
+    "Zira@180wpm": {
+      "voice": "Zira",
+      "rate_wpm": 180,
+      "tau_sentence_mean_ms": 1458.4,
+      "deployed_sentence_fixed": {
+        "speech_events": 39,
+        "events_per_second": 2.6,
+        "valid": 1,
+        "pct_valid": 2.6,
+        "valid_per_second": 0.07,
+        "command_runs": 45,
+        "pct_runs_announced": 93.3,
+        "mean_onset_latency_ms": 188.6
+      },
+      "earcon_governor_a0": {
+        "speech_events": 36,
+        "events_per_second": 2.4,
+        "valid": 26,
+        "pct_valid": 72.2,
+        "valid_per_second": 1.73,
+        "command_runs": 42,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 151.9
+      }
+    },
+    "Zira@200wpm": {
+      "voice": "Zira",
+      "rate_wpm": 200,
+      "tau_sentence_mean_ms": 1311.3,
+      "deployed_sentence_fixed": {
+        "speech_events": 39,
+        "events_per_second": 2.6,
+        "valid": 2,
+        "pct_valid": 5.1,
+        "valid_per_second": 0.13,
+        "command_runs": 45,
+        "pct_runs_announced": 93.3,
+        "mean_onset_latency_ms": 188.6
+      },
+      "earcon_governor_a0": {
+        "speech_events": 36,
+        "events_per_second": 2.4,
+        "valid": 26,
+        "pct_valid": 72.2,
+        "valid_per_second": 1.73,
+        "command_runs": 42,
+        "pct_runs_announced": 100.0,
+        "mean_onset_latency_ms": 151.9
+      }
+    }
+  },
+  "tau_condition_summary": {
+    "n_conditions": 8,
+    "deployed_pct_valid": {
+      "min": 0.0,
+      "max": 5.1,
+      "mean": 1.9
+    },
+    "earcon_governor_pct_valid": {
+      "min": 72.2,
+      "max": 72.2,
+      "mean": 72.2
+    }
+  },
+  "within_clip_segments": [
+    {
+      "segment": 1,
+      "frames": 75,
+      "duration_s": 3.0,
+      "deployed_pct_valid": 7.7,
+      "earcon_governor_pct_valid": 71.4
+    },
+    {
+      "segment": 2,
+      "frames": 75,
+      "duration_s": 3.0,
+      "deployed_pct_valid": 16.7,
+      "earcon_governor_pct_valid": 66.7
+    },
+    {
+      "segment": 3,
+      "frames": 75,
+      "duration_s": 3.0,
+      "deployed_pct_valid": 12.5,
+      "earcon_governor_pct_valid": 72.7
+    },
+    {
+      "segment": 4,
+      "frames": 75,
+      "duration_s": 3.0,
+      "deployed_pct_valid": 0.0,
+      "earcon_governor_pct_valid": 62.5
+    },
+    {
+      "segment": 5,
+      "frames": 75,
+      "duration_s": 3.0,
+      "deployed_pct_valid": 50.0,
+      "earcon_governor_pct_valid": 100.0
+    }
+  ],
+  "within_clip_summary": {
+    "n_segments": 5,
+    "deployed_pct_valid": {
+      "mean": 17.4,
+      "std": 17.2,
+      "min": 0.0,
+      "max": 50.0
+    },
+    "earcon_governor_pct_valid": {
+      "mean": 74.7,
+      "std": 13.2,
+      "min": 62.5,
+      "max": 100.0
+    }
+  }
+}

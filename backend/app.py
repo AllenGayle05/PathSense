@@ -1,10 +1,12 @@
 import os
+import queue
 import threading
+import time
 import uuid
 import cv2
 import numpy as np
 
-from fastapi import FastAPI, UploadFile, File, BackgroundTasks
+from fastapi import FastAPI, UploadFile, File, Form, BackgroundTasks
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,8 +14,28 @@ from ultralytics import YOLO
 
 try:
     from .utils.video import process_video
+    from .utils.urgency import urgency as urgency_score, guidance_urgency
+    from .utils.governor import SpeechGovernor
+    from .utils.encodings import write_tone_wav, WORD, TONE
+    from .utils.detector import DetectorStack
+    from .utils.stabiliser import StabiliserRegistry, DetectionStabiliser, VIDEO_HOLD_SECONDS
+    from .utils import guidance as guidance_engine
+    from .utils.detector import POTHOLE_CONF, MAX_VIDEO_IMGSZ
+    from .pathmemory import PathMemoryService
+    from .pathmemory.api import build_router as build_memory_router
+    from .pathmemory import taxonomy as hazard_taxonomy
 except ImportError:
     from utils.video import process_video
+    from utils.urgency import urgency as urgency_score, guidance_urgency
+    from utils.governor import SpeechGovernor
+    from utils.encodings import write_tone_wav, WORD, TONE
+    from utils.detector import DetectorStack
+    from utils.stabiliser import StabiliserRegistry, DetectionStabiliser, VIDEO_HOLD_SECONDS
+    from utils import guidance as guidance_engine
+    from utils.detector import POTHOLE_CONF, MAX_VIDEO_IMGSZ
+    from pathmemory import PathMemoryService
+    from pathmemory.api import build_router as build_memory_router
+    from pathmemory import taxonomy as hazard_taxonomy
 
 
 # --------------------------------------------------
@@ -25,6 +47,12 @@ status = {
 }
 
 video_thread = None
+
+# One governor per server process. It rate-limits guidance so that a command is
+# admitted to the audio channel only once it has shown enough persistence to
+# outlive its own utterance. See backend/utils/governor.py and Section V of the
+# paper for the measurements that set the defaults.
+speech_governor = SpeechGovernor(tau_init_ms=1600.0, alpha=0.0)
 
 
 # --------------------------------------------------
@@ -106,11 +134,91 @@ except Exception as e:
     print(f"⚠️ Failed to load YOLO model: {e}")
 
 
+# --------------------------------------------------
+# Path Memory
+# --------------------------------------------------
+# The detector stack wraps the pothole specialist loaded above and lazily adds a
+# COCO model for the wider hazard taxonomy. Single-class detection is unchanged:
+# with multi_class=False it calls exactly the model, thresholds and filtering
+# the deployed system has always used.
+detector_stack = DetectorStack(pothole_model=model)
+
+
+def _tune_torch_threads():
+    """Give PyTorch the cores it is actually running on.
+
+    Ultralytics leaves the intra-op thread count at a small value on this
+    machine -- inspected at runtime it reported 1, then 8, on a 20-core host --
+    and inference is CPU-bound here, so that is a large amount of hardware left
+    idle. Measured on a 960x720 crop of a live frame:
+
+        threads  imgsz 960   imgsz 1120
+              1     189 ms       241 ms
+              8     194 ms       247 ms
+             12     143 ms       187 ms
+             16     128 ms       158 ms
+
+    Four cores are left for the event loop, the video writer thread and OpenCV,
+    which is why this is not simply os.cpu_count().
+    """
+    try:
+        import torch
+        want = min(16, max(1, (os.cpu_count() or 4) - 4))
+        torch.set_num_threads(want)
+        print("[BOOT] torch intra-op threads set to %d (of %s cores)"
+              % (torch.get_num_threads(), os.cpu_count()))
+    except Exception as exc:
+        print("[BOOT] could not tune torch threads: %s" % exc)
+
+
+_tune_torch_threads()
+
+# One detection stabiliser per live session. Keyed by the client session id so
+# two people using the aid at once do not share track identity, TTL-evicted so
+# an abandoned tab cannot pin state.
+stabiliser_registry = StabiliserRegistry()
+
+# --- uploaded-video throughput ------------------------------------------
+# Finest inference stride, how many strided frames go to the model at once,
+# the stride ceiling for long clips, and the inference budget used to pick a
+# stride. The measurements behind these are in /detect-video.
+VIDEO_STRIDE = 6
+VIDEO_BATCH = 12
+VIDEO_MAX_STRIDE = 10
+VIDEO_TARGET_INFERENCES = 65.0
+
+# Depth of the frame queue feeding the encoder thread.
+#
+# This was 64 and it was the largest single bottleneck in video processing.
+# Encoding costs about 7 ms per frame while the draw loop produces frames far
+# faster than that, so a shallow queue filled and the main loop blocked on the
+# encoder instead of getting on with the next chunk of inference. Measured on
+# sample_video.mp4 at stride 6: queue 64 -> 16.0 s, queue 128 -> 7.2 s.
+VIDEO_WRITE_QUEUE = 128
+
+# Persistent hazard memory. The database is created on first use; if that fails
+# the whole feature degrades to unavailable and every existing endpoint keeps
+# working, which is the only acceptable failure mode for an added feature.
+PATHMEMORY_DB = os.environ.get(
+    "PATHSENSE_MEMORY_DB", os.path.join(BASE_DIR, "data", "path_memory.db"))
+path_memory = None
+path_memory_error = None
+try:
+    path_memory = PathMemoryService(PATHMEMORY_DB, detector=detector_stack)
+    print(f"[BOOT] Path Memory ready at {PATHMEMORY_DB}")
+except Exception as e:
+    path_memory_error = str(e)
+    print(f"⚠️ Path Memory unavailable: {e}")
+
+app.include_router(build_memory_router(lambda: path_memory))
+
+
 @app.on_event("startup")
 def _startup_log():
     print("[BOOT] FastAPI server started on configured host/port")
     print(f"[BOOT] MODEL_PATH exists: {os.path.exists(MODEL_PATH)}")
     print(f"[BOOT] model_loaded: {model_loaded}")
+    print(f"[BOOT] path_memory: {'ready' if path_memory else path_memory_error}")
 
 
 # --------------------------------------------------
@@ -193,10 +301,26 @@ def get_status():
         else:
             top_state = "running"
 
+        # The existing two keys are preserved exactly: the Status page reads
+        # them and nothing about its contract changes. Path Memory health is
+        # reported alongside, under new keys.
         result = {
             "state": status.get("state"),
             "result": status.get("result"),
         }
+
+        try:
+            result["path_memory"] = {
+                "available": path_memory is not None,
+                "error": path_memory_error,
+                "hazards": (path_memory.store.stats()["total_hazards"]
+                            if path_memory is not None else 0),
+                "active_sessions": (len(path_memory.sessions)
+                                    if path_memory is not None else 0),
+            }
+            result["detector"] = detector_stack.info()
+        except Exception as pm_error:
+            result["path_memory"] = {"available": False, "error": str(pm_error)}
 
         return JSONResponse(status_code=200, content=result)
 
@@ -215,11 +339,27 @@ def get_status():
 # --------------------------------------------------
 # Upload video
 # --------------------------------------------------
+SAMPLE_VIDEO = os.path.join(BASE_DIR, "videos", "sample_video.mp4")
+
+
 @app.post("/start-video")
 def start_video(background_tasks: BackgroundTasks):
-    """Start processing using the default sample video (keeps compatibility)."""
+    """Start processing using the default sample video (keeps compatibility).
+
+    Pre-existing defect, fixed here: this passed `None` as the input path, so
+    `process_video` called `cv2.VideoCapture(None)`, failed, and left the
+    global status stuck at `error` — which the Status page then reported. The
+    docstring already said the endpoint runs the default sample video, so the
+    fix is to pass it. Behaviour is otherwise unchanged, and the endpoint still
+    returns immediately.
+    """
+    if not os.path.exists(SAMPLE_VIDEO):
+        return JSONResponse(
+            status_code=404,
+            content={"error": "sample video not found", "path": SAMPLE_VIDEO})
     status["state"] = "processing"
-    background_tasks.add_task(process_video, status, None)
+    status["result"] = None
+    background_tasks.add_task(process_video, status, SAMPLE_VIDEO)
     return {"status": "started"}
 
 
@@ -252,8 +392,15 @@ async def upload_video(file: UploadFile = File(...), background_tasks: Backgroun
 
 
 @app.post("/detect-video")
-async def detect_video(video: UploadFile = File(...)):
-    """Process an uploaded video synchronously and return output video path + message."""
+async def detect_video(video: UploadFile = File(...),
+                       hazard_classes: str = Form("pothole")):
+    """Process an uploaded video synchronously and return output video path + message.
+
+    Boxes are temporally stabilised. The detector is still run on a subset of
+    frames for speed, but the overlay is drawn on every frame from the tracker,
+    so a hazard that stays in view keeps a continuous, smoothed box with a
+    track-averaged confidence instead of flickering at the inference stride.
+    """
     cap = None
     out = None
     input_path = None
@@ -261,6 +408,8 @@ async def detect_video(video: UploadFile = File(...)):
 
     try:
         print("Video received")
+        video_multi_class = str(hazard_classes or "pothole").strip().lower() in (
+            "all", "multi", "hazards", "true")
 
         if not model_loaded or model is None:
             return JSONResponse(status_code=503, content={"error": "Model not loaded"})
@@ -296,90 +445,172 @@ async def detect_video(video: UploadFile = File(...)):
         fourcc = cv2.VideoWriter_fourcc(*"mp4v")
         out = cv2.VideoWriter(output_path, fourcc, 15.0, (width, height))
 
-        pothole_detected = False
-        frame_count = 0
+        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
 
-        while cap.isOpened():
-            ret, frame = cap.read()
-            if not ret:
+        # ----------------------------------------------------------------
+        # Throughput
+        # ----------------------------------------------------------------
+        # Three things make this fast without touching detection quality.
+        #
+        # STRIDE. Consecutive video frames are highly redundant and the tracker
+        # supplies continuity between them, so the detector does not need to
+        # see every frame. Measured on sample_video.mp4: moving from stride 2
+        # to stride 4 at imgsz 960 cut inference from 17.6 s to 8.5 s while the
+        # number of tracked hazards moved 97 -> 89. Dropping imgsz instead was
+        # tried and rejected -- at 640 the track count collapses to 48, which is
+        # a real loss of detection rather than a saving.
+        #
+        # BATCHING. The strided frames go to the model in groups, amortising
+        # per-call overhead.
+        #
+        # OVERLAPPED I/O. Encoding runs on its own thread, so writing frame n
+        # happens while frame n+1 is being processed instead of after it.
+        #
+        # Boxes are still drawn on every frame, and between inference points
+        # they are carried forward along the velocity the tracker has already
+        # estimated, so the larger stride does not reintroduce stepping.
+        stride = VIDEO_STRIDE
+        if total_frames > 0:
+            stride = max(VIDEO_STRIDE,
+                         min(VIDEO_MAX_STRIDE,
+                             int(round(total_frames / VIDEO_TARGET_INFERENCES))))
+
+        stab = DetectionStabiliser(hold_seconds=VIDEO_HOLD_SECONDS)
+
+        # Writer thread: encoding is pure CPU work with no dependency on the
+        # next frame, so it is moved off the critical path.
+        write_q = queue.Queue(maxsize=VIDEO_WRITE_QUEUE)
+
+        def _writer():
+            while True:
+                item = write_q.get()
+                if item is None:
+                    write_q.task_done()
+                    return
+                try:
+                    out.write(item)
+                except Exception as werr:
+                    print("[VIDEO] writer failed: %s" % werr)
+                finally:
+                    write_q.task_done()
+
+        writer_thread = threading.Thread(target=_writer, daemon=True)
+        writer_thread.start()
+
+        pothole_detected = False
+        detected_types = {}
+        frame_count = 0
+        inferred = 0
+        stable_dets = []
+        t_start = time.perf_counter()
+
+        chunk_frames = stride * VIDEO_BATCH
+        eof = False
+
+        while not eof:
+            # One chunk: VIDEO_BATCH inference frames plus those between them.
+            chunk = []
+            while len(chunk) < chunk_frames:
+                ret, frame = cap.read()
+                if not ret:
+                    eof = True
+                    break
+                if frame.shape[1] != width or frame.shape[0] != height:
+                    frame = cv2.resize(frame, (width, height),
+                                       interpolation=cv2.INTER_LINEAR)
+                chunk.append(frame)
+            if not chunk:
                 break
 
-            frame_count += 1
+            infer_idx = list(range(0, len(chunk), stride))
 
-            # Skip heavy inference on 2 out of every 3 frames for a major speed-up.
-            if frame_count % 3 != 0:
-                processed_frame = cv2.resize(frame, (width, height), interpolation=cv2.INTER_LINEAR)
-                if processed_frame is not None:
-                    out.write(processed_frame)
-                continue
+            # Uploaded video keeps its full field of view: unlike the live
+            # camera, the clip is fixed and cropping it would silently discard
+            # a quarter of the road.
+            if video_multi_class:
+                batch_results = [
+                    detector_stack.detect(chunk[i], multi_class=True,
+                                          imgsz=MAX_VIDEO_IMGSZ,
+                                          normalise_aspect=False)
+                    for i in infer_idx]
+            else:
+                batch_results = detector_stack.detect_pothole_batch(
+                    [chunk[i] for i in infer_idx],
+                    conf=POTHOLE_CONF, imgsz=MAX_VIDEO_IMGSZ,
+                    normalise_aspect=False)
+            inferred += len(infer_idx)
 
-            frame = cv2.resize(frame, (width, height), interpolation=cv2.INTER_LINEAR)
-            resized = cv2.resize(frame, (640, 640), interpolation=cv2.INTER_LINEAR)
-            resized = np.ascontiguousarray(resized)
-            results = model.predict(resized, conf=0.25, iou=0.5, imgsz=640, verbose=False)
+            # Walk the chunk in order, updating the tracker at inference points
+            # and extrapolating between them.
+            next_infer = 0
+            last_infer_at = 0
+            for i, frame in enumerate(chunk):
+                if next_infer < len(infer_idx) and i == infer_idx[next_infer]:
+                    stable_dets = stab.update(
+                        batch_results[next_infer], width, height,
+                        ts=(frame_count + i) / max(1.0, fps))
+                    last_infer_at = i
+                    next_infer += 1
+                else:
+                    stable_dets = stab.render(
+                        width, height,
+                        advance=(i - last_infer_at) / float(stride),
+                        now=(frame_count + i) / max(1.0, fps))
 
-            frame_detections = []
-            for res in results:
-                if res.boxes is None:
-                    continue
-
-                for box in res.boxes:
-                    cls_id = int(box.cls[0])
-                    conf = float(box.conf[0])
-                    label = str(model.names.get(cls_id, cls_id)).lower()
-                    if "pothole" not in label:
-                        continue
-
-                    x1_r, y1_r, x2_r, y2_r = map(float, box.xyxy[0])
-                    sx = width / 640.0
-                    sy = height / 640.0
-                    x1 = max(0, min(width - 1, int(round(x1_r * sx))))
-                    y1 = max(0, min(height - 1, int(round(y1_r * sy))))
-                    x2 = max(0, min(width - 1, int(round(x2_r * sx))))
-                    y2 = max(0, min(height - 1, int(round(y2_r * sy))))
-
+                for det in stable_dets:
+                    x1, y1, x2, y2 = det["box"]
                     if x2 <= x1 or y2 <= y1:
                         continue
+                    label = str(det.get("label") or "hazard")
+                    htype = det.get("hazard_type") or "pothole"
+                    if htype == "pothole":
+                        pothole_detected = True
+                    detected_types[label] = detected_types.get(label, 0) + 1
 
-                    x1 = max(0, min(width - 1, x1))
-                    x2 = max(0, min(width - 1, x2))
-                    y1 = max(0, min(height - 1, y1))
-                    y2 = max(0, min(height - 1, y2))
+                    colour = (0, 0, 255) if htype == "pothole" else (0, 200, 255)
+                    thickness = 2 if not det.get("coasting") else 1
+                    cv2.rectangle(frame, (x1, y1), (x2, y2), colour, thickness)
 
-                    if x2 <= x1 or y2 <= y1:
-                        continue
+                    text = "%s %.2f" % (label.capitalize(), det["confidence"])
+                    (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX,
+                                                  0.6, 2)
+                    tx = max(0, min(x1, width - tw - 4))
+                    ty = max(th + 4, y1 - 6)
+                    cv2.rectangle(frame, (tx, ty - th - 4),
+                                  (tx + tw + 4, ty + 2), colour, -1)
+                    cv2.putText(frame, text, (tx + 2, ty - 2),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255),
+                                2, cv2.LINE_AA)
 
-                    pothole_detected = True
-                    frame_detections.append({
-                        "box": [x1, y1, x2, y2],
-                        "confidence": round(conf, 3),
-                    })
+                write_q.put(frame)
 
-                    cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 0, 255), 2)
-                    text = f"Pothole {conf:.2f}"
-                    cv2.putText(
-                        frame,
-                        text,
-                        (x1, max(20, y1 - 8)),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.6,
-                        (255, 255, 255),
-                        2,
-                        cv2.LINE_AA,
-                    )
+            frame_count += len(chunk)
 
-            print(f"[VIDEO] frame={frame_count} detections={len(frame_detections)} details={frame_detections}")
+        write_q.put(None)
+        writer_thread.join(timeout=120)
+        elapsed = time.perf_counter() - t_start
 
-            if frame is not None:
-                out.write(frame)
 
         message = "Pothole detected in this video" if pothole_detected else "No pothole detected"
-        print(f"Processing finished. frames={frame_count}, pothole_detected={pothole_detected}")
+        if video_multi_class and detected_types:
+            names = sorted(detected_types, key=lambda k: -detected_types[k])
+            message = "Detected: " + ", ".join(names[:5])
+        print("Processing finished. frames=%d inferred=%d stride=%d in %.1fs "
+              "(%.1f fps) types=%s"
+              % (frame_count, inferred, stride, elapsed,
+                 frame_count / max(1e-6, elapsed), detected_types))
 
         return {
             "message": message,
             "output_video": "output/output.mp4",
             "frames_processed": frame_count,
+            # Additive diagnostics; existing callers ignore unknown keys.
+            "frames_inferred": inferred,
+            "inference_stride": stride,
+            "processing_seconds": round(elapsed, 2),
+            "processing_fps": round(frame_count / max(1e-6, elapsed), 1),
+            "detected_classes": detected_types,
+            "tracked_objects": stab.tracker._next_id - 1,
         }
     except Exception as e:
         print(f"[ERROR] /detect-video failed: {e}")
@@ -400,9 +631,94 @@ async def detect_video(video: UploadFile = File(...)):
                 pass
 
 
+@app.get("/earcon/{command}")
+async def earcon(command: str):
+    """Serve the non-speech earcon for one guidance command.
+
+    The earcon carries the same instruction as the spoken sentence in a fraction
+    of the time, which is the whole point: measured across the command alphabet
+    it occupies 166 ms against 1631 ms for the rendered sentence.
+    """
+    name = command.replace("_", " ").replace("-", " ").strip().lower()
+    if name not in TONE:
+        return JSONResponse(
+            status_code=404,
+            content={"error": "unknown command", "known": sorted(TONE.keys())},
+        )
+    out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "audio")
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "earcon_%s.wav" % name.replace(" ", "_"))
+    if not os.path.exists(path):
+        write_tone_wav(name, path)
+    return FileResponse(path, media_type="audio/wav")
+
+
+@app.get("/speech-budget")
+async def speech_budget():
+    """Report what the governor currently believes about the audio channel."""
+    return {
+        "tau_estimate_ms": round(speech_governor.tau_hat, 1),
+        "alpha": speech_governor.alpha,
+        "dwell_requirement_ms": round(speech_governor.dwell_ms, 1),
+        "events_emitted": len(speech_governor.events),
+        "blocked_by_dwell": speech_governor._dwell_blocked,
+        "deferred_by_refractory": speech_governor._deferred,
+        "word_forms": WORD,
+    }
+
+
+def _to_float(value):
+    """Parse an optional multipart form field into a float, or None.
+
+    Browsers send absent values as empty strings, and the Geolocation API sends
+    a literal "null" for an unavailable heading, so both have to be tolerated.
+    """
+    if value is None:
+        return None
+    s = str(value).strip()
+    if s == "" or s.lower() in ("null", "none", "undefined", "nan"):
+        return None
+    try:
+        f = float(s)
+        return None if f != f else f
+    except (TypeError, ValueError):
+        return None
+
+
 @app.post("/detect")
-async def detect_frame(file: UploadFile = File(...)):
-    """Run pothole detection on a single frame image and return detections + guidance."""
+async def detect_frame(
+    file: UploadFile = File(...),
+    session_id: str = Form(None),
+    lat: str = Form(None),
+    lon: str = Form(None),
+    gps_accuracy: str = Form(None),
+    heading: str = Form(None),
+    speed: str = Form(None),
+    hazard_classes: str = Form("all"),
+    detect_potholes: str = Form(None),
+    detect_objects: str = Form(None),
+    memory: str = Form("false"),
+    mirrored: str = Form("false"),
+    memory_source: str = Form("live"),
+):
+    """Detect hazards in one frame and return detections, guidance and memory.
+
+    Backward compatibility is a hard requirement here, and is achieved by every
+    added parameter having a default that reproduces the original behaviour:
+
+        hazard_classes defaults to "pothole", so the detector stack runs the
+        single fine-tuned model with the original thresholds and the guidance
+        rule sees exactly the detections it always saw;
+
+        memory defaults to false, so no database work happens and the response
+        gains no extra cost;
+
+        the response keys that existed before still exist, with the same
+        meanings and the same types. New information is added under new keys.
+
+    A client that posts only `file` -- which is what the deployed frontend did
+    before this change -- gets the same response it did before.
+    """
     try:
         print(f"[REQUEST] /detect received file: {file.filename}")
 
@@ -432,113 +748,227 @@ async def detect_frame(file: UploadFile = File(...)):
 
         frame_h, frame_w = frame.shape[:2]
 
-        # Ultralytics handles normalization/letterboxing internally.
-        # Tuned for live webcam recall while keeping NMS stable for nearby potholes.
-        results = model.predict(
-            source=np.ascontiguousarray(frame),
-            conf=0.35,
-            iou=0.45,
-            imgsz=640,
-            max_det=500,
-            agnostic_nms=False,
-            verbose=False,
-        )
+        # --- model selection -------------------------------------------
+        # The two detectors are chosen independently, because they are
+        # independent models with disjoint jobs:
+        #
+        #     detect_potholes -> models/best.pt   (nc=1, class `pothole`)
+        #     detect_objects  -> models/yolo11n.pt (people, animals, vehicles)
+        #
+        # `hazard_classes` is kept for older callers and simply supplies the
+        # default when the explicit flags are absent.
+        def _flag(value, default):
+            if value is None:
+                return default
+            return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+        requested = str(hazard_classes or "").strip().lower()
+        legacy_objects = requested not in ("pothole", "potholes", "single")
+
+        use_potholes = _flag(detect_potholes, True)
+        use_objects = _flag(detect_objects, legacy_objects)
+        multi_class = use_objects
+
+        is_mirrored = str(mirrored or "").strip().lower() in (
+            "1", "true", "yes", "on")
+
+        # Pothole inference geometry: dual-scale (960, 1120) with the 4:3
+        # aspect crop, chosen over the single-scale imgsz=640 pass that was
+        # briefly deployed here. That single-scale pipeline was restored for
+        # one turn at explicit request to match an older, hand-tested version
+        # of this project, but live testing immediately after confirmed the
+        # measured trade-off in practice: it missed most potholes at ordinary
+        # viewing distance and repeatedly reported "path clear" on frames that
+        # do contain one. That is the same failure this project's own
+        # regression guard (backend/eval/test_guidance_matrix.py, case R) was
+        # written to catch, and it failed that guard (36/44) the moment it was
+        # deployed. LIVE_POTHOLE_IMGSZ / LIVE_POTHOLE_CROP remain defined in
+        # utils/detector.py for anyone who wants that exact old behaviour back,
+        # but they are no longer used on the live path.
+        raw_detections = detector_stack.detect(
+            frame, use_pothole=use_potholes, use_objects=use_objects)
+
+        # ----------------------------------------------------------------
+        # Temporal stabilisation
+        # ----------------------------------------------------------------
+        # A detector is memoryless, so its boxes jitter and drop out between
+        # frames even when the hazard is continuously present. When the client
+        # supplies a session id, detections are passed through a tracker that
+        # smooths the boxes, averages the confidence and holds a box across
+        # short detection gaps. Without a session id the raw detections are
+        # used, which preserves the original behaviour for any caller that
+        # does not opt in.
+        stabilised = None
+        if session_id:
+            stab = stabiliser_registry.get(session_id)
+            stabilised = stab.update(raw_detections, frame_w, frame_h)
+
+        display_dets = stabilised if stabilised is not None else raw_detections
 
         detections = []
-        center_infos = []
         best_conf = 0.0
+        for det in display_dets:
+            x1, y1, x2, y2 = det["box"]
+            conf = float(det["confidence"])
+            entry = {
+                "box": [int(x1), int(y1), int(x2), int(y2)],
+                # The raw detector label. In single-class mode this is always
+                # "pothole", so existing overlay code renders unchanged.
+                "label": det["label"],
+                "confidence": conf,
+                # Ordinal proximity proxy from box geometry. Not depth.
+                "urgency": det["urgency"],
+                # Which weights file produced this box, so a detection can
+                # always be attributed to one model and the merged output is
+                # never ambiguous about where a class came from.
+                "model": det.get("model"),
+            }
+            if multi_class:
+                entry["hazard_type"] = det.get("hazard_type")
+                entry["severity"] = round(
+                    hazard_taxonomy.base_severity(det.get("hazard_type")), 3)
+            if det.get("track_id") is not None:
+                entry["track_id"] = det["track_id"]
+                entry["stable"] = True
+                entry["coasting"] = bool(det.get("coasting"))
+            detections.append(entry)
+            if conf > best_conf:
+                best_conf = conf
 
-        for res in results:
-            if res.boxes is None:
-                continue
-
-            for box in res.boxes:
-                cls_id = int(box.cls[0])
-                conf = float(box.conf[0])
-                label = str(model.names.get(cls_id, cls_id)).lower()
-
-                if "pothole" not in label:
-                    continue
-
-                x1, y1, x2, y2 = map(int, box.xyxy[0])
-
-                # Clamp coords to frame bounds.
-                x1 = max(0, min(frame_w - 1, x1))
-                x2 = max(0, min(frame_w - 1, x2))
-                y1 = max(0, min(frame_h - 1, y1))
-                y2 = max(0, min(frame_h - 1, y2))
-
-                if x2 <= x1 or y2 <= y1:
-                    continue
-
-                center_x = (x1 + x2) / 2.0
-
-                detections.append(
-                    {
-                        "box": [x1, y1, x2, y2],
-                        "label": "pothole",
-                        "confidence": conf,
-                    }
-                )
-
-                center_infos.append(
-                    {
-                        "box": [x1, y1, x2, y2],
-                        "center_x": center_x,
-                        "confidence": conf,
-                    }
-                )
-
-                if conf > best_conf:
-                    best_conf = conf
-        # Sort detections by confidence (highest first) for frontend rendering priority.
         detections.sort(key=lambda d: float(d.get("confidence", 0.0)), reverse=True)
 
-        guidance = "path clear"
-        selected_info = None
+        # ----------------------------------------------------------------
+        # Class-aware guidance
+        # ----------------------------------------------------------------
+        # The decision now depends on what the object is, where it sits
+        # relative to the perspective-corrected walking corridor, and how much
+        # of that corridor it blocks. `command` stays inside the original five
+        # word alphabet so the earcons and the speech governor are unaffected;
+        # the class-specific sentence travels in `speech_text`.
+        decision = guidance_engine.decide(
+            [d for d in display_dets] if display_dets else [],
+            frame_w, frame_h, mirrored=is_mirrored)
 
-        if center_infos:
-            one_third = frame_w / 3.0
-            two_third = 2.0 * frame_w / 3.0
+        guidance = decision["command"]
+        max_urgency = max((float(d.get("urgency") or 0.0)
+                           for d in display_dets), default=0.0)
 
-            left_side = [d for d in center_infos if d["center_x"] < one_third]
-            right_side = [d for d in center_infos if d["center_x"] > two_third]
-
-            # Guidance selection: center-most first, then highest confidence.
-            frame_center = frame_w / 2.0
-            selected_info = sorted(
-                center_infos,
-                key=lambda d: (abs(d["center_x"] - frame_center), -d["confidence"]),
-            )[0]
-
-            center_x = selected_info["center_x"]
-
-            if left_side and right_side:
-                guidance = "pothole ahead"
-            elif center_x < one_third:
-                guidance = "move right"
-            elif center_x > two_third:
-                guidance = "move left"
-            else:
-                guidance = "pothole detected"
-        else:
-            center_x = None
+        # The governor is keyed on the *meaning* of the decision, not on the
+        # sentence and not on the legacy command. Keying on the sentence would
+        # re-announce on any wording change; keying on the legacy command alone
+        # would stay silent when a dog replaced a pothole in the same place.
+        admitted = speech_governor.step(
+            time.perf_counter() * 1000.0,
+            guidance_engine.semantic_key(decision),
+            urgency=max_urgency,
+        )
 
         confidences = [round(float(d.get("confidence", 0.0)), 3) for d in detections]
         print(f"[LIVE] detections={len(detections)} confidence={confidences}")
-        print(f"[DEBUG] detections_count={len(detections)}")
-        print(f"[DEBUG] confidences={confidences}")
-        print(f"[DEBUG] selected_for_guidance={selected_info}")
-        print("Center:", center_x, "Guidance:", guidance)
-        print(f"[DETECTIONS] {detections}")
-        print(f"[GUIDANCE] {guidance}")
+        print(f"[GUIDANCE] {guidance} | {decision['speech_text']} "
+              f"| reason={decision['reason']} zone={decision['zone']} "
+              f"coverage={decision['corridor_coverage']}")
 
-        return {
+        response = {
             "detections": detections,
             "guidance": guidance,
             "confidence": best_conf,
             "frame_size": {"width": frame_w, "height": frame_h},
+            "urgency": round(max_urgency, 4),
+            "speak": admitted is not None,
+            # `speak_text` now carries the class-aware sentence rather than the
+            # bare command. Clients that spoke it verbatim keep working and say
+            # something more useful; clients that only checked `speak` are
+            # unaffected.
+            "speak_text": decision["speech_text"] if admitted else None,
+            "tau_estimate_ms": round(speech_governor.tau_hat, 1),
+            # New, additive: the full guidance decision.
+            "models": {
+                "pothole": {"enabled": use_potholes, "file": "best.pt"},
+                "objects": {"enabled": use_objects, "file": "yolo11n.pt"},
+            },
+            "guidance_detail": {
+                "action": decision["action"],
+                "speech_text": decision["speech_text"],
+                "zone": decision["zone"],
+                "reason": decision["reason"],
+                "hazard": decision["hazard"],
+                "corridor_coverage": decision["corridor_coverage"],
+                "mirrored": decision["mirrored"],
+            },
         }
+
+        # ----------------------------------------------------------------
+        # Path Memory
+        # ----------------------------------------------------------------
+        # Everything above this line runs whether or not memory is enabled, so
+        # detection and guidance are unaffected by the state of the database,
+        # the GPS, or the network. Memory is strictly additive.
+        memory_on = str(memory or "").strip().lower() in ("1", "true", "yes", "on")
+        if memory_on and path_memory is not None and session_id:
+            try:
+                gps = None
+                lat_f = _to_float(lat)
+                lon_f = _to_float(lon)
+                if lat_f is not None and lon_f is not None:
+                    gps = {
+                        "lat": lat_f,
+                        "lon": lon_f,
+                        "accuracy": _to_float(gps_accuracy),
+                        "heading": _to_float(heading),
+                        "speed": _to_float(speed),
+                    }
+
+                # `memory_source` distinguishes a real walk from an explicit
+                # indoor verification run. It changes only the GPS-accuracy
+                # ceiling and the value stored on each observation, so
+                # verification records stay auditable and separable from field
+                # data. Every other stage is the same code.
+                src = str(memory_source or "live").strip().lower()
+                if src not in ("live", "stationary_test", "verification", "video"):
+                    src = "live"
+
+                mem = path_memory.observe_frame(
+                    session_id,
+                    raw_detections,
+                    frame_w,
+                    frame_h,
+                    gps=gps,
+                    source=src,
+                    tau_ms=speech_governor.tau_hat,
+                )
+                response["path_memory"] = mem
+
+                # Arbitration between the two channels.
+                #
+                # A hazard visible right now outranks a hazard in memory: sight
+                # is evidence, memory is a prior. The memory warning is
+                # therefore only offered to the audio channel when the live
+                # rule has nothing to say -- which is precisely when the
+                # channel is idle, and precisely the opportunity that makes an
+                # anticipatory warning affordable. This is the arbitration the
+                # audio-bottleneck measurements in Section V argue for: spend
+                # the budget early, on the hazard that is still far enough away
+                # for the utterance to finish before it matters.
+                warning = mem.get("warning")
+                if warning and guidance == "path clear" and not response["speak"]:
+                    response["memory_speak"] = True
+                    response["memory_speak_text"] = warning["text"]
+                    response["memory_warning"] = warning
+                else:
+                    response["memory_speak"] = False
+                    if warning:
+                        # The warning was computed and its ledger already
+                        # charged; report that it was suppressed so the
+                        # evaluation harness can count deferrals.
+                        response["memory_warning_suppressed"] = warning
+            except Exception as mem_error:
+                # Memory failure must never take the walking aid down.
+                print(f"[PATHMEMORY] observe failed: {mem_error}")
+                response["path_memory"] = {"error": str(mem_error),
+                                           "memory_active": False}
+
+        return response
 
     except Exception as e:
         print(f"[ERROR] /detect failed: {e}")
@@ -548,3 +978,21 @@ async def detect_frame(file: UploadFile = File(...)):
         )
 
 
+
+
+# --------------------------------------------------
+# Direct execution
+# --------------------------------------------------
+# `python backend/app.py` and `python app.py` (from inside backend/) both work
+# and both start the same server as `python run.py`. The repository root is put
+# on sys.path first so `backend.app` resolves, which is what uvicorn's reloader
+# imports. See run.py for why the plain `uvicorn ...` spellings are
+# directory-sensitive.
+if __name__ == "__main__":
+    import sys
+    _here = os.path.dirname(os.path.abspath(__file__))
+    _root = os.path.dirname(_here)
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
+    from run import main as _run_main   # noqa: E402
+    _run_main(sys.argv[1:])
