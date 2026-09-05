@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  Brain, MapPin, Radar, Hourglass, ArchiveX, ShieldAlert, BadgeCheck,
+  Brain, MapPin, Radar, Hourglass, XCircle, ShieldAlert, BadgeCheck,
   Search, RotateCw, Download, Trash2, Crosshair, Info, Database, PieChart,
   HelpCircle,
 } from 'lucide-react'
@@ -281,7 +281,7 @@ export default function PathMemory() {
               sub="confirmed, still believed" tone="from-rose-400 to-red-500" />
             <StatCard icon={Hourglass} label="Aging" value={stats?.aging ?? '—'}
               sub="belief decaying" tone="from-amber-400 to-yellow-500" />
-            <StatCard icon={ArchiveX} label="Expired" value={stats?.expired ?? '—'}
+            <StatCard icon={XCircle} label="Expired" value={stats?.expired ?? '—'}
               sub="evidence says gone" tone="from-slate-400 to-slate-500" />
             <StatCard icon={Radar} label="High severity" value={stats?.high_severity ?? '—'}
               sub="severity ≥ 0.70" tone="from-fuchsia-400 to-pink-500" />
@@ -594,7 +594,7 @@ export default function PathMemory() {
                         </button>
                         <button onClick={() => act(dismissHazard, detail.id)} disabled={busy}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-500/25 disabled:opacity-50">
-                          <ArchiveX className="h-3.5 w-3.5" /> It is gone
+                          <XCircle className="h-3.5 w-3.5" /> It is gone
                         </button>
                         <button onClick={() => onDelete(detail.id)} disabled={busy}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/15 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/25 disabled:opacity-50">
