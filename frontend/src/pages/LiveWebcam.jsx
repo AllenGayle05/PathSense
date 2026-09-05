@@ -24,6 +24,15 @@ export default function LiveWebcam() {
   const isFirstFrameRef = useRef(true)
   const lastSpokenRef = useRef('')
   const pathClearSpokenRef = useRef(false)
+  // How many consecutive frames have reported "path clear". "Path clear" is
+  // only spoken once this reaches CLEAR_STREAK_TO_SPEAK -- see the constant
+  // below for why: announcing it on the very first clear frame meant it was
+  // usually still mid-word when the next frame (a moment later, once the
+  // camera actually settled on something) interrupted it with a different
+  // announcement, which is what read as "coming really fast... not
+  // understandable". A real hazard is never held back this way -- only the
+  // all-clear message, which is the one it is safe to delay briefly.
+  const clearStreakRef = useRef(0)
   const sessionStartTimeRef = useRef(null)
   const frameCountRef = useRef(0)
   const potholeCountRef = useRef(0)
@@ -93,6 +102,13 @@ export default function LiveWebcam() {
   useEffect(() => {
     useGovernorRef.current = useGovernor
   }, [useGovernor])
+
+  // Consecutive "path clear" frames required before it is actually spoken.
+  // At the live loop's own cadence (~150-300ms per frame) this is well under
+  // a second, so it does not read as a delay -- it exists only to stop the
+  // announcement from starting on a frame that turns out, one poll later, to
+  // already be stale.
+  const CLEAR_STREAK_TO_SPEAK = 3
 
   // Single-word form of each command. Same instruction, one lexical item.
   const WORD_FORM = {
@@ -200,14 +216,25 @@ export default function LiveWebcam() {
     const spokenKey = richText || legacyCommand
     const isPathClear = String(legacyCommand).toLowerCase() === 'path clear'
 
-    if (spokenKey !== lastSpokenRef.current && !isPathClear) {
-      emitGuidance(legacyCommand, richText)
-      lastSpokenRef.current = spokenKey
-      pathClearSpokenRef.current = false
+    if (!isPathClear) {
+      clearStreakRef.current = 0
+      if (spokenKey !== lastSpokenRef.current) {
+        emitGuidance(legacyCommand, richText)
+        lastSpokenRef.current = spokenKey
+        pathClearSpokenRef.current = false
+      }
       return
     }
 
-    if (isPathClear && !pathClearSpokenRef.current) {
+    // "Path clear" is not spoken on the first clear frame. It used to be, and
+    // that utterance was routinely still mid-word when the very next poll --
+    // 150-300ms later, once the camera had actually settled on whatever the
+    // user was aiming at -- reported something else and cut it off via the
+    // cancel() in speakGuidance. Waiting for a short run of clear frames means
+    // the announcement is only started once the scene has actually held still
+    // long enough to be worth announcing, so it plays out in full.
+    clearStreakRef.current += 1
+    if (clearStreakRef.current >= CLEAR_STREAK_TO_SPEAK && !pathClearSpokenRef.current) {
       emitGuidance('path clear', 'Path clear')
       lastSpokenRef.current = 'Path clear'
       pathClearSpokenRef.current = true
@@ -487,6 +514,7 @@ export default function LiveWebcam() {
       isFirstFrameRef.current = true
       lastSpokenRef.current = ''
       pathClearSpokenRef.current = false
+      clearStreakRef.current = 0
       sessionStartTimeRef.current = Date.now()
       frameCountRef.current = 0
       potholeCountRef.current = 0
