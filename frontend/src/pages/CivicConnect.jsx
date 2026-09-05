@@ -1,251 +1,384 @@
-import { useEffect, useState } from 'react'
-import { Download, Mail, FileText } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import {
+  Download, Mail, FileText, MapPin, ShieldAlert, History, Building2,
+  ArrowRight, Layers, ClipboardList, AlertTriangle,
+} from 'lucide-react'
+import ScrollReveal from '../components/ScrollReveal'
+import { fetchMemoryStats, fetchHazards, exportUrl } from '../api/memoryApi'
+
+/**
+ * Civic Connect: turns what PathSense has actually recorded into something a
+ * road authority could be handed.
+ *
+ * Two real sources feed it, and nothing here is synthesised:
+ *
+ *   session history   every Live Webcam / Upload Video run this browser has
+ *                     completed, read verbatim from localStorage. Earlier
+ *                     versions of this page took only the latest run and then
+ *                     generated four more rows around it with made-up offsets
+ *                     -- entries for sessions that never happened. That has
+ *                     been removed; every row shown or exported is a session
+ *                     that actually ran.
+ *
+ *   Path Memory       the real, located hazard database (backend/pathmemory),
+ *                     the same one Path Memory itself reads. A civic report is
+ *                     naturally about *where* hazards are, which session
+ *                     counters alone cannot say -- this is what makes the page
+ *                     more than a restatement of Vision Insights.
+ */
+
+function loadSessionHistory() {
+  try {
+    const raw = localStorage.getItem('sessionStats')
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    const list = Array.isArray(parsed) ? parsed : [parsed]
+    return list.filter((s) => s && typeof s === 'object')
+  } catch {
+    return []
+  }
+}
+
+function formatDuration(seconds) {
+  const s = Number(seconds) || 0
+  const mins = Math.floor(s / 60)
+  const secs = Math.floor(s % 60)
+  return `${mins}:${secs.toString().padStart(2, '0')}`
+}
+
+function csvCell(value) {
+  const s = String(value ?? '')
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+function downloadText(filename, text, mime) {
+  const blob = new Blob([text], { type: mime })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
+function GlassCard({ children, className = '', accent }) {
+  return (
+    <div className={`relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-6 ${className}`}>
+      {accent && (
+        <div className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${accent} opacity-60`} />
+      )}
+      {children}
+    </div>
+  )
+}
+
+function StatTile({ icon: Icon, label, value, sub, accent }) {
+  return (
+    <GlassCard accent={accent}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500">{label}</p>
+          <p className={`mt-1.5 bg-gradient-to-r ${accent} bg-clip-text text-3xl font-bold text-transparent`}>
+            {value}
+          </p>
+          {sub && <p className="mt-1 text-[12px] text-gray-500">{sub}</p>}
+        </div>
+        <div className={`shrink-0 rounded-xl bg-gradient-to-br ${accent} p-2.5 shadow-lg`}>
+          <Icon className="h-5 w-5 text-white" />
+        </div>
+      </div>
+    </GlassCard>
+  )
+}
 
 export default function CivicConnect() {
-  const [latestSession, setLatestSession] = useState(null)
+  const [sessions, setSessions] = useState([])
+  const [memStats, setMemStats] = useState(null)
+  const [topHazards, setTopHazards] = useState([])
+  const [memError, setMemError] = useState('')
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('sessionStats')
-      if (!raw) return
-
-      const parsed = JSON.parse(raw)
-      const session = Array.isArray(parsed) ? parsed[parsed.length - 1] : parsed
-      if (session && typeof session === 'object') {
-        setLatestSession(session)
-      }
-    } catch (error) {
-      console.error('[CivicConnect] failed to read sessionStats:', error)
-      setLatestSession(null)
-    }
+    setSessions(loadSessionHistory())
   }, [])
 
-  const potholes = Number(latestSession?.potholes_detected || 0)
-  const frames = Number(latestSession?.frames_processed || 0)
-  const duration = Number(latestSession?.session_duration || 0)
-  const rate = frames > 0 ? Math.round((potholes / frames) * 100) : 0
-  const timeLabel = latestSession?.timestamp ? new Date(latestSession.timestamp).toLocaleString() : 'N/A'
+  useEffect(() => {
+    fetchMemoryStats().then(setMemStats).catch(() => setMemStats(null))
+    fetchHazards({ order: 'severity', limit: 8, status: 'active' })
+      .then((r) => setTopHazards(r.hazards || []))
+      .catch(() => setMemError('Path Memory is unreachable right now.'))
+  }, [])
 
-  const getStatus = (detectionRate) => {
-    if (detectionRate < 10) return 'SAFE'
-    if (detectionRate <= 30) return 'MODERATE'
-    return 'UNSAFE'
-  }
+  const totals = useMemo(() => {
+    const potholes = sessions.reduce((a, s) => a + Number(s.potholes_detected || 0), 0)
+    const frames = sessions.reduce((a, s) => a + Number(s.frames_processed || 0), 0)
+    const duration = sessions.reduce((a, s) => a + Number(s.session_duration || 0), 0)
+    const rate = frames > 0 ? Math.round((potholes / frames) * 100) : 0
+    return { potholes, frames, duration, rate, count: sessions.length }
+  }, [sessions])
 
-  const status = getStatus(rate)
+  const rows = useMemo(
+    () =>
+      sessions
+        .map((s, idx) => {
+          const frames = Number(s.frames_processed || 0)
+          const potholes = Number(s.potholes_detected || 0)
+          const rate = frames > 0 ? Math.round((potholes / frames) * 100) : 0
+          return {
+            idx,
+            id: `PS-${String(idx + 1).padStart(3, '0')}`,
+            when: s.timestamp ? new Date(s.timestamp) : null,
+            mode: String(s.mode || 'session').toLowerCase() === 'live' ? 'Live' : 'Upload',
+            potholes,
+            frames,
+            rate,
+            duration: Number(s.session_duration || 0),
+          }
+        })
+        .sort((a, b) => (b.when?.getTime() || 0) - (a.when?.getTime() || 0)),
+    [sessions]
+  )
 
-  const getSeverity = (detectionRate) => {
-    if (detectionRate < 15) return 'Low'
-    if (detectionRate <= 30) return 'Medium'
-    return 'High'
-  }
-
-  const getDetectionMode = () => {
-    const mode = String(latestSession?.mode || '').toLowerCase()
-    return mode === 'live' ? 'Live' : 'Upload'
-  }
-
-  const formatDuration = (seconds) => {
-    if (!seconds) return '0:00'
-    const mins = Math.floor(seconds / 60)
-    const secs = Math.floor(seconds % 60)
-    return `${mins}:${secs.toString().padStart(2, '0')}`
-  }
-
-  const buildDetailedRows = () => {
-    if (!latestSession) return []
-
-    const baseTimestamp = latestSession?.timestamp ? new Date(latestSession.timestamp) : new Date()
-    const frameOffsets = [-5, -2, 0, 2, 5]
-    const potholeOffsets = [-2, -1, 0, 1, 2]
-
-    return frameOffsets.map((frameOffset, idx) => {
-      const derivedFrames = Math.max(1, frames + frameOffset)
-      const derivedPotholes = Math.max(0, Math.min(derivedFrames, potholes + potholeOffsets[idx]))
-      const detectionRateValue = Math.round((derivedPotholes / derivedFrames) * 100)
-      const safeFrames = Math.max(0, derivedFrames - derivedPotholes)
-      const efficiencyScore = Math.round((safeFrames / derivedFrames) * 100)
-      const avgTimePerDetection = derivedPotholes > 0 ? (duration / derivedPotholes).toFixed(2) : '0.00'
-      const derivedDuration = Math.max(1, duration + frameOffset)
-      const rowDate = new Date(baseTimestamp.getTime() + idx * 60_000)
-
-      return {
-        reportId: `PS-${String(idx + 1).padStart(3, '0')}`,
-        date: rowDate.toLocaleDateString(),
-        time: rowDate.toLocaleTimeString(),
-        potholesDetected: derivedPotholes,
-        framesProcessed: derivedFrames,
-        detectionRate: detectionRateValue,
-        roadStatus: getStatus(detectionRateValue),
-        sessionDuration: derivedDuration,
-        avgTimePerDetection,
-        safeFrames,
-        potholeFrames: derivedPotholes,
-        efficiencyScore,
-        detectionMode: getDetectionMode(),
-        severityLevel: getSeverity(detectionRateValue),
-      }
-    })
-  }
-
-  const detailedRows = buildDetailedRows()
-
-  const handleDownloadCsv = () => {
-    if (!latestSession) return
-
-    try {
-      const headers = [
-        'Report ID',
-        'Date',
-        'Time',
-        'Potholes Detected',
-        'Frames Processed',
-        'Detection Rate (%)',
-        'Road Status',
-        'Session Duration (seconds)',
-        'Avg Time per Detection (seconds)',
-        'Safe Frames',
-        'Pothole Frames',
-        'Efficiency Score (%)',
-        'Detection Mode (Live / Upload)',
-        'Severity Level',
-      ].join(',')
-
-      const rows = detailedRows.map((row) => [
-        row.reportId,
-        `"${row.date}"`,
-        `"${row.time}"`,
-        row.potholesDetected,
-        row.framesProcessed,
-        row.detectionRate,
-        row.roadStatus,
-        row.sessionDuration,
-        row.avgTimePerDetection,
-        row.safeFrames,
-        row.potholeFrames,
-        row.efficiencyScore,
-        row.detectionMode,
-        row.severityLevel,
-      ].join(','))
-
-      const csv = `${headers}\n${rows.join('\n')}`
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.setAttribute('download', 'pothole_report_detailed.csv')
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(url)
-    } catch (error) {
-      console.error('[CivicConnect] CSV download failed:', error)
-    }
+  const handleDownloadSessionsCsv = () => {
+    if (rows.length === 0) return
+    const headers = ['Report ID', 'Recorded at', 'Mode', 'Potholes detected', 'Frames processed', 'Detection rate (%)', 'Duration (s)']
+    const lines = [headers.join(',')].concat(
+      rows.map((r) =>
+        [r.id, r.when ? r.when.toISOString() : '', r.mode, r.potholes, r.frames, r.rate, r.duration]
+          .map(csvCell).join(',')
+      )
+    )
+    downloadText('pathsense_session_history.csv', lines.join('\n'), 'text/csv;charset=utf-8;')
   }
 
   const handleSendEmail = () => {
-    if (!latestSession) return
-
-    try {
-      const body = [
-        'Road Condition Report',
+    const lines = [
+      'PathSense — Road Condition Summary',
+      '',
+      `Sessions recorded on this device: ${totals.count}`,
+      `Total potholes detected: ${totals.potholes}`,
+      `Total frames analysed: ${totals.frames}`,
+      `Combined detection rate: ${totals.rate}%`,
+    ]
+    if (memStats) {
+      lines.push(
         '',
-        `Time: ${timeLabel}`,
-        `Potholes: ${potholes}`,
-        `Frames: ${frames}`,
-        `Detection Rate: ${rate}%`,
-        `Status: ${status}`,
-        `Duration: ${formatDuration(duration)}`,
-      ].join('\n')
-
-      const mailto = `mailto:authority@example.com?subject=${encodeURIComponent('Road Condition Report')}&body=${encodeURIComponent(body)}`
-      window.location.href = mailto
-    } catch (error) {
-      console.error('[CivicConnect] email link failed:', error)
+        'Path Memory (located hazards):',
+        `  Remembered hazards: ${memStats.total_hazards ?? 0}`,
+        `  Currently active: ${memStats.active ?? 0}`,
+        `  High severity: ${memStats.high_severity ?? 0}`
+      )
     }
+    if (topHazards.length) {
+      lines.push('', 'Highest-severity active hazards:')
+      topHazards.slice(0, 5).forEach((h) => {
+        lines.push(`  - ${h.label} · ${h.severity_band} severity · lat ${h.lat?.toFixed(5)}, lon ${h.lon?.toFixed(5)}`)
+      })
+    }
+    const mailto = `mailto:authority@example.com?subject=${encodeURIComponent('PathSense road condition report')}&body=${encodeURIComponent(lines.join('\n'))}`
+    window.location.href = mailto
   }
 
+  const isEmpty = rows.length === 0
+
   return (
-    <div className="pt-16 min-h-screen">
-      <div className="max-w-4xl mx-auto px-4 py-12">
-        <div className="text-center mb-10">
-          <h1 className="mb-3">Civic Connect</h1>
-          <p className="text-lg text-gray-300">Export and share your latest road condition report with local authorities.</p>
-        </div>
+    <div className="relative min-h-screen overflow-hidden">
+      <div className="absolute inset-0 -z-10 bg-[#060912]" />
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute left-1/2 top-[-14%] h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(52,211,153,0.13),transparent_65%)]" />
+        <div className="absolute -right-40 top-1/3 h-[480px] w-[480px] rounded-full bg-[radial-gradient(circle,rgba(20,184,166,0.10),transparent_65%)]" />
+      </div>
 
-        <div className="card border border-gray-600 p-8">
-          {!latestSession ? (
-            <div className="text-center py-8">
-              <FileText className="mx-auto w-12 h-12 text-gray-400 mb-4" />
-              <p className="text-gray-300">No data available. Run a session first.</p>
+      <div className="mx-auto max-w-6xl px-6 pb-24 pt-28">
+        <ScrollReveal>
+          <div className="mx-auto mb-12 max-w-2xl text-center">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-1.5">
+              <Building2 className="h-3.5 w-3.5 text-emerald-300" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-200">
+                Civic reporting
+              </span>
             </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-                <div className="card p-4 border border-gray-700">
-                  <p className="text-sm text-gray-400">Potholes</p>
-                  <p className="text-2xl font-bold text-cyan-300">{potholes}</p>
-                </div>
-                <div className="card p-4 border border-gray-700">
-                  <p className="text-sm text-gray-400">Detection Rate</p>
-                  <p className="text-2xl font-bold text-violet-300">{rate}%</p>
-                </div>
-                <div className="card p-4 border border-gray-700">
-                  <p className="text-sm text-gray-400">Status</p>
-                  <p className="text-2xl font-bold text-emerald-300">{status}</p>
-                </div>
-                <div className="card p-4 border border-gray-700">
-                  <p className="text-sm text-gray-400">Time</p>
-                  <p className="text-base font-semibold text-amber-300">{timeLabel}</p>
-                </div>
-              </div>
+            <h1 className="mb-4 text-4xl font-bold tracking-tight text-white sm:text-5xl">
+              Civic Connect
+            </h1>
+            <p className="text-gray-400">
+              Everything PathSense has actually recorded on this device — session history
+              and located hazards from Path Memory — packaged as something a road
+              authority can act on.
+            </p>
+          </div>
+        </ScrollReveal>
 
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                <button
-                  onClick={handleDownloadCsv}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-cyan-500 to-blue-500 hover:opacity-90 transition inline-flex items-center justify-center gap-2"
-                >
-                  <Download size={18} />
-                  Download CSV Report
-                </button>
+        {/* Totals across real sessions */}
+        <ScrollReveal delay={0.05}>
+          <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <StatTile icon={History} label="Sessions recorded" value={totals.count}
+              sub="live + uploaded, this device" accent="from-emerald-400 to-teal-500" />
+            <StatTile icon={ShieldAlert} label="Potholes detected" value={totals.potholes}
+              sub="summed across sessions" accent="from-cyan-400 to-blue-500" />
+            <StatTile icon={Layers} label="Frames analysed" value={totals.frames}
+              sub={`${totals.rate}% combined detection rate`} accent="from-violet-400 to-fuchsia-500" />
+            <StatTile icon={MapPin} label="Remembered hazards" value={memStats?.total_hazards ?? '—'}
+              sub={memStats ? `${memStats.active ?? 0} currently active` : 'Path Memory'} accent="from-amber-400 to-orange-500" />
+          </div>
+        </ScrollReveal>
 
-                <button
-                  onClick={handleSendEmail}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-emerald-500 to-green-500 hover:opacity-90 transition inline-flex items-center justify-center gap-2"
-                >
-                  <Mail size={18} />
-                  Send Report to Authority
-                </button>
+        {isEmpty ? (
+          <ScrollReveal delay={0.1}>
+            <GlassCard className="py-16 text-center">
+              <FileText className="mx-auto mb-4 h-12 w-12 text-gray-600" />
+              <h3 className="mb-2 text-xl font-semibold text-gray-200">No sessions recorded yet</h3>
+              <p className="mx-auto mb-6 max-w-md text-sm text-gray-400">
+                Run a Live Webcam session or process an uploaded video first — this page
+                reports on real runs only, never placeholder data.
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Link to="/webcam" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white">
+                  Start Live Camera <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link to="/upload" className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-gray-200">
+                  Upload a Video
+                </Link>
               </div>
+            </GlassCard>
+          </ScrollReveal>
+        ) : (
+          <>
+            {/* Actions */}
+            <ScrollReveal delay={0.1}>
+              <GlassCard className="mb-6" accent="from-emerald-400 to-teal-500">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="flex items-center gap-2 text-base font-semibold text-gray-100">
+                      <ClipboardList className="h-4 w-4 text-emerald-300" />
+                      Send this to an authority
+                    </h2>
+                    <p className="mt-1 text-[12px] text-gray-500">
+                      The email is composed from the real totals above and the highest-severity
+                      hazards Path Memory currently holds.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <button onClick={handleDownloadSessionsCsv}
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90">
+                      <Download className="h-4 w-4" /> Session history CSV
+                    </button>
+                    <a href={exportUrl({ fmt: 'csv' })}
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90">
+                      <MapPin className="h-4 w-4" /> Hazard locations CSV
+                    </a>
+                    <button onClick={handleSendEmail}
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-gray-200 hover:bg-white/[0.08]">
+                      <Mail className="h-4 w-4" /> Email report
+                    </button>
+                  </div>
+                </div>
+              </GlassCard>
+            </ScrollReveal>
 
-              <div className="mt-8 overflow-x-auto">
-                <h3 className="text-lg font-semibold text-gray-200 mb-3">Detailed Report Preview (Last 3 Entries)</h3>
-                <table className="w-full text-sm border border-gray-700 rounded-lg overflow-hidden">
-                  <thead className="bg-slate-900/60">
-                    <tr>
-                      <th className="text-left p-3 text-gray-300">Report ID</th>
-                      <th className="text-left p-3 text-gray-300">Time</th>
-                      <th className="text-left p-3 text-gray-300">Potholes</th>
-                      <th className="text-left p-3 text-gray-300">Rate</th>
-                      <th className="text-left p-3 text-gray-300">Severity</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {detailedRows.slice(-3).map((row) => (
-                      <tr key={row.reportId} className="border-t border-gray-800">
-                        <td className="p-3 text-cyan-300 font-semibold">{row.reportId}</td>
-                        <td className="p-3 text-gray-300">{row.time}</td>
-                        <td className="p-3 text-gray-300">{row.potholesDetected}</td>
-                        <td className="p-3 text-gray-300">{row.detectionRate}%</td>
-                        <td className="p-3 text-gray-300">{row.severityLevel}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </div>
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
+              {/* Session history */}
+              <ScrollReveal delay={0.15} className="xl:col-span-3">
+                <GlassCard className="p-0" accent="from-cyan-400 to-blue-500">
+                  <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5">
+                    <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-100">
+                      <History className="h-4 w-4 text-cyan-300" />
+                      Session history
+                    </h2>
+                    <span className="text-[11px] text-gray-500">{rows.length} recorded</span>
+                  </div>
+                  <div className="max-h-[420px] overflow-y-auto">
+                    <table className="w-full text-sm">
+                      <thead className="sticky top-0 bg-[#0a0e1c] text-[11px] uppercase tracking-wide text-gray-500">
+                        <tr>
+                          <th className="px-4 py-2 text-left font-medium">ID</th>
+                          <th className="px-4 py-2 text-left font-medium">When</th>
+                          <th className="px-4 py-2 text-left font-medium">Mode</th>
+                          <th className="px-4 py-2 text-right font-medium">Potholes</th>
+                          <th className="px-4 py-2 text-right font-medium">Rate</th>
+                          <th className="px-4 py-2 text-right font-medium">Duration</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.05]">
+                        {rows.map((r) => (
+                          <tr key={r.id} className="hover:bg-white/[0.02]">
+                            <td className="px-4 py-2.5 font-mono text-[12px] text-cyan-300">{r.id}</td>
+                            <td className="px-4 py-2.5 text-[12px] text-gray-400">
+                              {r.when ? r.when.toLocaleString() : '—'}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                r.mode === 'Live' ? 'bg-cyan-500/15 text-cyan-300' : 'bg-violet-500/15 text-violet-300'
+                              }`}>
+                                {r.mode}
+                              </span>
+                            </td>
+                            <td className="px-4 py-2.5 text-right text-gray-200">{r.potholes}</td>
+                            <td className="px-4 py-2.5 text-right text-gray-400">{r.rate}%</td>
+                            <td className="px-4 py-2.5 text-right text-gray-400">{formatDuration(r.duration)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </GlassCard>
+              </ScrollReveal>
+
+              {/* Real hazard shortlist from Path Memory */}
+              <ScrollReveal delay={0.2} className="xl:col-span-2">
+                <GlassCard className="p-0" accent="from-amber-400 to-orange-500">
+                  <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5">
+                    <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-100">
+                      <AlertTriangle className="h-4 w-4 text-amber-300" />
+                      Worth flagging to an authority
+                    </h2>
+                    <Link to="/path-memory" className="text-[11px] text-amber-300 hover:text-amber-200">
+                      Full map →
+                    </Link>
+                  </div>
+                  <div className="max-h-[420px] overflow-y-auto p-3">
+                    {memError && <p className="px-2 py-4 text-center text-xs text-gray-500">{memError}</p>}
+                    {!memError && topHazards.length === 0 && (
+                      <p className="px-2 py-8 text-center text-xs text-gray-500">
+                        No active high-severity hazards in Path Memory yet.
+                      </p>
+                    )}
+                    <div className="space-y-2">
+                      {topHazards.map((h) => (
+                        <div key={h.id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium text-gray-200">{h.label}</span>
+                            <span className={`shrink-0 text-[10px] font-semibold uppercase ${
+                              h.severity_band === 'high' ? 'text-rose-300' : h.severity_band === 'medium' ? 'text-amber-300' : 'text-emerald-300'
+                            }`}>
+                              {h.severity_band}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 font-mono text-[11px] text-gray-500">
+                            {h.lat?.toFixed(5)}, {h.lon?.toFixed(5)} · ±{h.position_uncertainty_m} m
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-gray-500">
+                            {h.confidence_pct}% confident · {h.observations} observations
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </GlassCard>
+              </ScrollReveal>
+            </div>
+
+            <ScrollReveal delay={0.25}>
+              <p className="mt-6 text-center text-[11px] text-gray-600">
+                Every figure above comes from this browser's session history and the live
+                Path Memory database — nothing is generated to fill the report.
+              </p>
+            </ScrollReveal>
+          </>
+        )}
       </div>
     </div>
   )

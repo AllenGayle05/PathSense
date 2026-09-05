@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import useGeolocation from '../hooks/useGeolocation'
 import { endSession } from '../api/memoryApi'
 
@@ -72,7 +73,12 @@ export default function LiveWebcam() {
   const [videoAspect, setVideoAspect] = useState(4 / 3)
   const [guidanceDetail, setGuidanceDetail] = useState(null)
   const isFrontCameraRef = useRef(true)
-  const [memoryEnabled, setMemoryEnabled] = useState(false)
+  // Path Memory's own verification panel links here as /webcam?memory=1
+  // rather than duplicating a camera of its own -- see MemoryVerification.jsx
+  // for why. This only changes the default of a checkbox already on this
+  // page; nothing about the page itself changes.
+  const [searchParams] = useSearchParams()
+  const [memoryEnabled, setMemoryEnabled] = useState(searchParams.get('memory') === '1')
   // Two independent detection models, each with its own toggle.
   const [potholeModel, setPotholeModel] = useState(true)
   const [objectModel, setObjectModel] = useState(true)
