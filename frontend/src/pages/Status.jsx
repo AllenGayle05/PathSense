@@ -1,336 +1,271 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Server, Database, Volume2, Camera } from 'lucide-react'
-import StatusCard from '../components/StatusCard'
-import DashboardOrb from '../components/DashboardOrb'
+import {
+  Server, Database, Cpu, Brain, Globe, Wrench,
+  CheckCircle2, XCircle, AlertCircle, Activity,
+} from 'lucide-react'
+import ScrollReveal from '../components/ScrollReveal'
+
+/**
+ * System Status.
+ *
+ * Restyled to the same glass-card/radial-glow language as Home, Upload
+ * Video and Vision Insights -- this page and Live Webcam were the two left
+ * behind on an older look. The content changed along with it: "React 19",
+ * "Model: YOLOv8 / Detects: Potholes, Hazards" and a "Future: POST
+ * /stream-frames (Phase 2)" endpoint that was never built were all
+ * hardcoded strings, not read from anywhere. They are replaced with the
+ * real /status payload -- which model files are actually loaded, how many
+ * COCO classes are active, whether Path Memory's database opened -- and
+ * with the endpoints this backend actually exposes.
+ */
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+
+const ENDPOINTS = [
+  { method: 'POST', path: '/detect', desc: 'Single-frame detection for Live Webcam -- both models, guidance, optional Path Memory write.', accent: 'from-cyan-400 to-blue-500' },
+  { method: 'POST', path: '/detect-video', desc: 'Frame-by-frame detection over an uploaded clip, returns an annotated video.', accent: 'from-violet-400 to-fuchsia-500' },
+  { method: 'GET', path: '/api/memory/hazards', desc: 'Remembered hazards, filtered or near a GPS fix.', accent: 'from-amber-400 to-orange-500' },
+  { method: 'GET', path: '/docs', desc: 'Interactive Swagger UI for every route on this server.', accent: 'from-emerald-400 to-teal-500' },
+]
+
+function GlassCard({ children, className = '', accent }) {
+  return (
+    <div className={`relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] ${className}`}>
+      {accent && <div className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${accent} opacity-60`} />}
+      {children}
+    </div>
+  )
+}
+
+function PulseDot({ ok }) {
+  return (
+    <span className="relative flex h-2 w-2">
+      {ok && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />}
+      <span className={`relative inline-flex h-2 w-2 rounded-full ${ok ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+    </span>
+  )
+}
 
 export default function Status() {
-  const [backendReachable, setBackendReachable] = useState(false)
-  const [systemState, setSystemState] = useState('unknown')
-  const [audioStatus, setAudioStatus] = useState('Standby')
-  const [detectionEngine, setDetectionEngine] = useState('Ready')
+  const [payload, setPayload] = useState(null)
+  const [reachable, setReachable] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [lastChecked, setLastChecked] = useState(null)
 
   useEffect(() => {
-    const fetchStatus = async () => {
+    let cancelled = false
+    const poll = async () => {
       try {
-        const res = await fetch('http://127.0.0.1:8000/status')
+        const res = await fetch(`${API_BASE_URL}/status`)
         const data = await res.json()
-        
-        // If fetch succeeds, backend is reachable
-        setBackendReachable(true)
-        const state = data.state || 'idle'
-        setSystemState(state)
-        
-        // Map state to audio/detection statuses
-        if (state === 'idle') {
-          setAudioStatus('Standby')
-          setDetectionEngine('Ready')
-        } else if (state === 'processing') {
-          setAudioStatus('Audio Active')
-          setDetectionEngine('Active')
-        } else if (state === 'completed') {
-          setAudioStatus('Standby')
-          setDetectionEngine('Ready')
-        } else if (state === 'error') {
-          setAudioStatus('Disabled')
-          setDetectionEngine('Error')
-        }
-      } catch (e) {
-        // Only mark as unreachable if fetch actually fails
-        setBackendReachable(false)
-        setSystemState('unknown')
-        setAudioStatus('Unknown')
-        setDetectionEngine('Unknown')
+        if (cancelled) return
+        setPayload(data)
+        setReachable(true)
+      } catch {
+        if (cancelled) return
+        setPayload(null)
+        setReachable(false)
       }
-      setLoading(false)
+      if (!cancelled) {
+        setLoading(false)
+        setLastChecked(new Date())
+      }
     }
-
-    fetchStatus()
-    const interval = setInterval(fetchStatus, 3000)
-    return () => clearInterval(interval)
+    poll()
+    const interval = setInterval(poll, 3000)
+    return () => { cancelled = true; clearInterval(interval) }
   }, [])
 
-  const stats = [
+  const detector = payload?.detector
+  const memory = payload?.path_memory
+
+  const cards = [
     {
-      label: 'System State',
-      value: backendReachable 
-        ? (systemState === 'idle' ? 'Backend Online' : systemState === 'processing' ? 'Processing' : systemState === 'completed' ? 'Completed' : systemState === 'error' ? 'Error' : 'Backend Online')
-        : 'Backend not reachable',
-      icon: Server,
+      label: 'Backend', icon: Server, accent: 'from-cyan-400 to-blue-500',
+      value: reachable ? 'Online' : 'Unreachable', ok: reachable,
+      sub: reachable ? API_BASE_URL : 'Waiting for a response…',
     },
     {
-      label: 'Audio Alerts',
-      value: backendReachable ? audioStatus : 'Unknown',
-      icon: Volume2,
+      label: 'Pothole Model', icon: Cpu, accent: 'from-rose-400 to-red-500',
+      value: detector?.pothole_loaded ? detector.pothole_model : 'Not loaded',
+      ok: !!detector?.pothole_loaded,
+      sub: detector?.pothole_loaded ? 'best.pt, fine-tuned, nc=1' : 'best.pt failed to load',
     },
     {
-      label: 'Detection Engine',
-      value: backendReachable ? detectionEngine : 'Unknown',
-      icon: Database,
+      label: 'General Model', icon: Brain, accent: 'from-violet-400 to-fuchsia-500',
+      value: detector?.coco_loaded ? detector.coco_model : 'Not loaded',
+      ok: !!detector?.coco_loaded,
+      sub: detector?.coco_loaded ? `${detector.coco_class_count} classes active` : 'Loads on first request',
     },
     {
-      label: 'Video Upload',
-      value: 'Available',
-      icon: Camera,
+      label: 'Path Memory', icon: Database, accent: 'from-amber-400 to-orange-500',
+      value: memory?.available ? 'Available' : 'Unavailable', ok: !!memory?.available,
+      sub: memory?.available ? `${memory.hazards} remembered · ${memory.active_sessions} sessions` : (memory?.error || 'Database did not open'),
     },
   ]
 
   return (
-    <div className="pt-16 min-h-screen">
-      <div className="max-w-6xl mx-auto px-4 py-12 relative">
-        {/* UNDO: remove <DashboardOrb /> to disable dashboard animation */}
-        <DashboardOrb />
-        
-        <div className="relative z-10">
-          {/* Header */}
-          <motion.div 
-            className="text-center mb-12"
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-          >
-            <h1 className="mb-4">System Status Dashboard</h1>
-            <motion.p 
-              className="text-lg"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.2, duration: 0.6 }}
-            >
-              Real-time status of PathSense components
-            </motion.p>
-            <motion.p 
-              className="text-sm text-gray-400 mt-2"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.3, duration: 0.6 }}
-            >
-              Status updates automatically from backend
-            </motion.p>
-          </motion.div>
+    <div className="relative min-h-screen overflow-hidden">
+      <div className="absolute inset-0 -z-10 bg-[#060912]" />
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute left-1/2 top-[-16%] h-[640px] w-[1000px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.12),transparent_65%)]" />
+        <div className="absolute -right-40 top-1/3 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.09),transparent_65%)]" />
+      </div>
 
-          {/* Status Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
-          {stats.map((stat, idx) => (
-            <StatusCard
-              key={idx}
-              title={stat.label}
-              status={stat.value}
-              icon={stat.icon}
-              delay={idx * 0.1}
-            />
-          ))}
-        </div>
-
-        {/* Processing Indicator */}
-        {systemState === 'processing' && (
-          <motion.div
-            className="card p-6 mb-8 border-l-4 border-yellow-400 bg-yellow-500/10"
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <div className="flex items-center gap-4">
-              <div className="animate-spin">
-                <div className="w-8 h-8 border-2 border-yellow-400 border-t-yellow-200 rounded-full"></div>
-              </div>
-              <div>
-                <h3 className="font-bold text-yellow-300">Video Processing Active</h3>
-                <p className="text-sm text-yellow-200">Analyzing frames for pothole detection • Audio alerts enabled</p>
-              </div>
+      <div className="mx-auto max-w-6xl px-6 pb-24 pt-28">
+        <ScrollReveal>
+          <div className="mx-auto mb-10 max-w-2xl text-center">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3.5 py-1.5">
+              <PulseDot ok={reachable} />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-200">
+                {loading ? 'Checking…' : reachable ? 'All systems reachable' : 'Backend unreachable'}
+              </span>
             </div>
-          </motion.div>
+            <h1 className="mb-4 text-4xl font-bold tracking-tight text-white sm:text-5xl">System Status</h1>
+            <p className="text-gray-400">
+              What is actually loaded and running, read straight from the backend every
+              3 seconds — nothing here is a placeholder.
+            </p>
+          </div>
+        </ScrollReveal>
+
+        <ScrollReveal delay={0.05}>
+          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {cards.map((c) => {
+              const Icon = c.icon
+              return (
+                <div key={c.label} className="relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 transition hover:border-white/15 hover:bg-white/[0.045]">
+                  <div className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${c.accent} opacity-60`} />
+                  <div className="mb-3 flex items-center justify-between">
+                    <div className={`rounded-xl bg-gradient-to-br ${c.accent} p-2.5 shadow-lg`}>
+                      <Icon className="h-5 w-5 text-white" />
+                    </div>
+                    {c.ok ? <CheckCircle2 className="h-5 w-5 text-emerald-400" /> : <XCircle className="h-5 w-5 text-rose-400" />}
+                  </div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500">{c.label}</p>
+                  <p className="mt-1 truncate text-lg font-bold text-gray-100">{c.value}</p>
+                  <p className="mt-1 truncate text-[11px] text-gray-500">{c.sub}</p>
+                </div>
+              )
+            })}
+          </div>
+        </ScrollReveal>
+
+        {!reachable && !loading && (
+          <ScrollReveal delay={0.08}>
+            <GlassCard className="mb-6 border-rose-400/25 p-5" accent="from-rose-400 to-red-500">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
+                <div>
+                  <p className="font-semibold text-rose-200">Backend not reachable at {API_BASE_URL}</p>
+                  <p className="mt-1 text-sm text-gray-400">
+                    Start it from the project root: <code className="rounded bg-white/[0.06] px-1.5 py-0.5 text-rose-300">python run.py</code>
+                  </p>
+                </div>
+              </div>
+            </GlassCard>
+          </ScrollReveal>
         )}
 
-        {/* Details Section */}
-        <motion.div 
-          className="card p-8 mb-8"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5, duration: 0.6 }}
-        >
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">System Information</h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Backend Info */}
-            <div>
-              <h3 className="font-bold text-lg mb-4">Backend Service</h3>
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-muted">Server:</span>
-                  <span className="font-semibold">http://127.0.0.1:8000</span>
+        {detector && (
+          <ScrollReveal delay={0.1}>
+            <GlassCard className="mb-6 p-5" accent="from-cyan-400 to-violet-500">
+              <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-gray-100">
+                <Activity className="h-4 w-4 text-cyan-300" />
+                Detection stack
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="mb-2 text-[11px] uppercase tracking-wide text-gray-500">Hazard types recognised</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(detector.hazard_types || []).map((t) => (
+                      <span key={t} className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] text-gray-300">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Framework:</span>
-                  <span className="font-semibold">FastAPI</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Status:</span>
-                  <span className={`font-semibold ${backendReachable ? 'text-green-400' : 'text-red-400'}`}>
-                    {loading ? 'Checking...' : (backendReachable ? 'Running' : 'Stopped')}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Swagger Docs:</span>
-                  <a href="http://127.0.0.1:8000/docs" target="_blank" rel="noopener noreferrer" className="font-semibold text-cyan-400 hover:text-cyan-300">
-                    /docs
-                  </a>
-                </div>
-              </div>
-            </div>
-
-            {/* Model Info */}
-            <div>
-              <h3 className="font-bold text-lg mb-4">AI Model</h3>
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-muted">Model:</span>
-                  <span className="font-semibold">YOLOv8</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Purpose:</span>
-                  <span className="font-semibold">Object Detection</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Status:</span>
-                  <span className="font-semibold text-green-400">Loaded</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Detects:</span>
-                  <span className="font-semibold">Potholes, Hazards</span>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between border-b border-white/[0.05] py-1">
+                    <span className="text-gray-500">Pothole model on disk</span>
+                    <span className="font-medium text-gray-200">{detector.pothole_model}</span>
+                  </div>
+                  <div className="flex justify-between border-b border-white/[0.05] py-1">
+                    <span className="text-gray-500">General model on disk</span>
+                    <span className="font-medium text-gray-200">
+                      {detector.coco_present_on_disk ? detector.coco_model : 'missing'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-b border-white/[0.05] py-1">
+                    <span className="text-gray-500">General model error</span>
+                    <span className="font-medium text-gray-200">{detector.coco_error || 'none'}</span>
+                  </div>
+                  <div className="flex justify-between py-1">
+                    <span className="text-gray-500">Server state</span>
+                    <span className="font-medium text-gray-200">{payload?.state ?? '—'}</span>
+                  </div>
                 </div>
               </div>
-            </div>
+            </GlassCard>
+          </ScrollReveal>
+        )}
 
-            {/* Audio Info */}
-            <div>
-              <h3 className="font-bold text-lg mb-4">Audio System</h3>
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-muted">Voice Alerts:</span>
-                  <span className="font-semibold text-green-400">Enabled</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Processing:</span>
-                  <span className="font-semibold">Backend</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Languages:</span>
-                  <span className="font-semibold">Multiple</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Accessibility:</span>
-                  <span className="font-semibold">High Priority</span>
-                </div>
+        <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <ScrollReveal delay={0.14}>
+            <GlassCard className="h-full p-5" accent="from-violet-400 to-fuchsia-500">
+              <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-gray-100">
+                <Globe className="h-4 w-4 text-violet-300" />
+                Stack
+              </h2>
+              <div className="space-y-2 text-sm">
+                {[
+                  ['Frontend', 'React 18 + Vite'],
+                  ['Styling', 'Tailwind CSS'],
+                  ['Backend', 'FastAPI'],
+                  ['Detection', 'Ultralytics YOLO (best.pt + yolo11n.pt)'],
+                  ['Persistent memory', 'SQLite (Path Memory)'],
+                ].map(([k, v]) => (
+                  <div key={k} className="flex justify-between border-b border-white/[0.05] py-1.5 last:border-0">
+                    <span className="text-gray-500">{k}</span>
+                    <span className="font-medium text-gray-200">{v}</span>
+                  </div>
+                ))}
               </div>
-            </div>
+            </GlassCard>
+          </ScrollReveal>
 
-            {/* Frontend Info */}
-            <div>
-              <h3 className="font-bold text-lg mb-4">Frontend</h3>
+          <ScrollReveal delay={0.18}>
+            <GlassCard className="h-full p-5" accent="from-emerald-400 to-teal-500">
+              <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-gray-100">
+                <Wrench className="h-4 w-4 text-emerald-300" />
+                Endpoints that actually exist
+              </h2>
               <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-muted">Framework:</span>
-                  <span className="font-semibold">React 19</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Build Tool:</span>
-                  <span className="font-semibold">Vite</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Styling:</span>
-                  <span className="font-semibold">Tailwind CSS</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">Status:</span>
-                  <span className="font-semibold text-green-400">Running</span>
-                </div>
+                {ENDPOINTS.map((e) => (
+                  <motion.div key={e.path} whileHover={{ x: 4 }} className="relative overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                    <div className={`absolute inset-y-0 left-0 w-0.5 bg-gradient-to-b ${e.accent}`} />
+                    <div className="flex items-center gap-2 pl-2">
+                      <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-bold text-gray-300">{e.method}</span>
+                      <span className="font-mono text-[12px] text-cyan-300">{e.path}</span>
+                    </div>
+                    <p className="mt-1 pl-2 text-[11px] text-gray-500">{e.desc}</p>
+                  </motion.div>
+                ))}
               </div>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Available Endpoints */}
-        <motion.div 
-          className="card p-8 mb-8"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6, duration: 0.6 }}
-        >
-          <h2 className="text-2xl font-bold mb-6">Available Endpoints</h2>
-          
-          <div className="space-y-4">
-            <motion.div 
-              className="border-l-4 border-blue-500 pl-4 py-2"
-              whileHover={{ x: 5 }}
-              transition={{ type: "spring", stiffness: 300 }}
-            >
-              <p className="font-mono text-sm bg-blue-500/10 text-blue-300 p-2 rounded mb-2">POST /start-video</p>
-              <p className="text-gray-200">Initiates video processing for hazard detection</p>
-            </motion.div>
-
-            <motion.div 
-              className="border-l-4 border-purple-600 pl-4 py-2"
-              whileHover={{ x: 5 }}
-              transition={{ type: "spring", stiffness: 300 }}
-            >
-              <p className="font-mono text-sm bg-purple-600/10 text-purple-300 p-2 rounded mb-2">GET /docs</p>
-              <p className="text-gray-200">Interactive API documentation (Swagger UI)</p>
-            </motion.div>
-
-            <motion.div 
-              className="border-l-4 border-pink-600 pl-4 py-2"
-              whileHover={{ x: 5 }}
-              transition={{ type: "spring", stiffness: 300 }}
-            >
-              <p className="font-mono text-sm bg-pink-600/10 text-pink-300 p-2 rounded mb-2">Future: POST /stream-frames</p>
-              <p className="text-gray-200">Stream webcam frames for real-time detection (Phase 2)</p>
-            </motion.div>
-          </div>
-        </motion.div>
-
-        {/* Troubleshooting */}
-        <motion.div 
-          className="bg-yellow-400/10 border-l-4 border-yellow-400 p-8 rounded-xl"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.7, duration: 0.6 }}
-        >
-          <h3 className="font-bold text-lg text-yellow-400 mb-4">💡 Troubleshooting</h3>
-          
-          <div className="space-y-4 text-gray-200">
-            <div>
-              <p className="font-semibold mb-1 text-red-400">❌ Backend Status: Stopped</p>
-              <p className="text-sm">Make sure the FastAPI backend is running at http://127.0.0.1:8000. Start it with: <code className="bg-red-500/20 text-red-300 px-2 py-1 rounded">python backend/app.py</code></p>
-            </div>
-
-            <div>
-              <p className="font-semibold mb-1 text-yellow-400">🎤 No Audio Alerts</p>
-              <p className="text-sm">Check your system volume and speaker settings. Ensure the backend is processing files.</p>
-            </div>
-
-            <div>
-              <p className="font-semibold mb-1 text-blue-400">📹 Camera Not Working</p>
-              <p className="text-sm">Check browser permissions for camera access. Try a different browser if issues persist.</p>
-            </div>
-
-            <div>
-              <p className="font-semibold mb-1 text-green-400">📤 Upload Fails</p>
-              <p className="text-sm">Verify the backend is running and the video file is in a supported format (MP4, WebM, etc).</p>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Auto-refresh Info */}
-        <motion.div 
-          className="mt-8 text-center text-gray-400"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.9, duration: 0.6 }}
-        >
-          <p className="text-sm">Status updates automatically every 2 seconds</p>
-        </motion.div>
+              <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-cyan-300 hover:text-cyan-200">
+                Full API reference in Swagger →
+              </a>
+            </GlassCard>
+          </ScrollReveal>
         </div>
+
+        <ScrollReveal delay={0.22}>
+          <p className="text-center text-[11px] text-gray-600">
+            {lastChecked ? `Last checked ${lastChecked.toLocaleTimeString()}` : 'Checking…'} · polls every 3 seconds
+          </p>
+        </ScrollReveal>
       </div>
     </div>
   )

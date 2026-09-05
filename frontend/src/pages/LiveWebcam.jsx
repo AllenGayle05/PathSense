@@ -703,11 +703,26 @@ export default function LiveWebcam() {
   }, [])
 
   return (
-    <div className="pt-16 min-h-screen bg-gradient-to-br from-[#070b1d] via-[#0b1635] to-[#120a2e] text-white">
-      <div className="max-w-4xl mx-auto px-4 py-12">
-        <div className="text-center mb-10">
-          <h1 className="text-4xl font-bold mb-3">Live Webcam</h1>
-          <p className="text-gray-300">Enable your camera to preview the live feed locally.</p>
+    <div className="relative min-h-screen overflow-hidden text-white">
+      <div className="absolute inset-0 -z-10 bg-[#060912]" />
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute left-1/2 top-[-16%] h-[640px] w-[1000px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(34,211,238,0.13),transparent_65%)]" />
+        <div className="absolute -right-40 top-1/3 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.09),transparent_65%)]" />
+      </div>
+
+      <div className="mx-auto max-w-4xl px-6 pb-24 pt-28">
+        <div className="mx-auto mb-10 max-w-2xl text-center">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3.5 py-1.5">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-400 opacity-75" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-cyan-400" />
+            </span>
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-200">
+              Real-time detection
+            </span>
+          </div>
+          <h1 className="mb-4 text-4xl font-bold tracking-tight text-white sm:text-5xl">Live Webcam</h1>
+          <p className="text-gray-400">Enable your camera to preview the live feed and hear guidance as it's found.</p>
         </div>
 
         <div className="mb-4 flex items-center justify-center gap-3">
@@ -739,7 +754,8 @@ export default function LiveWebcam() {
           </span>
         </div>
 
-        <div className="mb-5 rounded-lg border border-cyan-400/20 bg-cyan-500/5 px-4 py-3 text-center">
+        <div className="relative mb-5 overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3 text-center">
+          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-cyan-400 to-blue-500 opacity-60" />
           <p className="text-lg font-semibold text-cyan-100">
             {guidanceDetail?.speech_text || guidance}
           </p>
@@ -795,7 +811,8 @@ export default function LiveWebcam() {
             configuration measured as deployed; the others are the mechanisms
             evaluated in the paper. Switching these changes only how a decision is
             delivered, never what the guidance rule decided. */}
-        <div className="mb-5 rounded-lg border border-cyan-400/20 bg-cyan-500/5 px-4 py-3">
+        <div className="relative mb-5 overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3">
+          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-cyan-400 to-blue-500 opacity-60" />
           <div className="flex flex-wrap items-center justify-center gap-3">
             <label className="text-xs text-cyan-200">
               Output:{' '}
@@ -831,7 +848,8 @@ export default function LiveWebcam() {
             they are the only way to attribute a box to a model when
             diagnosing it, but they are presented as a testing control, not as
             a decision the user is expected to make. */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cyan-400/20 bg-cyan-500/5 px-4 py-2.5">
+        <div className="relative mb-3 flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-2.5">
+          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-cyan-400 to-blue-500 opacity-60" />
           <span className="text-xs font-semibold uppercase tracking-wide text-cyan-200">
             Detection
           </span>
@@ -882,10 +900,10 @@ export default function LiveWebcam() {
               mdl.accent === 'rose'
                 ? active
                   ? 'border-rose-400/40 bg-rose-500/10'
-                  : 'border-gray-700 bg-slate-900/40'
+                  : 'border-white/10 bg-white/[0.02]'
                 : active
                 ? 'border-sky-400/40 bg-sky-500/10'
-                : 'border-gray-700 bg-slate-900/40'
+                : 'border-white/10 bg-white/[0.02]'
             const dot =
               mdl.accent === 'rose'
                 ? active ? 'bg-rose-400' : 'bg-gray-600'
@@ -924,7 +942,8 @@ export default function LiveWebcam() {
           </div>
         )}
 
-        <div className="mb-5 rounded-lg border border-violet-400/20 bg-violet-500/5 px-4 py-3">
+        <div className="relative mb-5 overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3">
+          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-violet-400 to-fuchsia-500 opacity-60" />
           <div className="flex flex-wrap items-center justify-center gap-4">
             <label className="text-xs text-violet-200 flex items-center gap-2">
               <input
@@ -1086,11 +1105,11 @@ export default function LiveWebcam() {
         </div>
 
         <div className="mt-10 grid gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
             <h2 className="text-lg font-semibold mb-2">How It Works</h2>
             <p className="text-sm text-gray-300">Frames are captured and sent to backend /detect once per second for pothole guidance.</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
             <h2 className="text-lg font-semibold mb-2">Tip</h2>
             <p className="text-sm text-gray-300">If your browser blocks the camera, allow permission and try again.</p>
           </div>
