@@ -178,6 +178,38 @@ POTHOLE_SCALE_MERGE_IOU = 0.55
 LIVE_POTHOLE_IMGSZ = 640
 LIVE_POTHOLE_CROP = False
 
+# --- the 4:3 crop can silently discard an off-centre pothole ---------------
+#
+# `inference_roi` centre-crops a wider-than-4:3 frame before the pothole model
+# ever sees it -- see the aspect-normalisation note above for why that crop
+# exists (it recovers the fraction of frame a held-up object used to occupy on
+# a narrower capture). But a centre crop does exactly what its name says: it
+# discards the columns outside it. A single pothole sitting far enough toward
+# the left or right edge of a 16:9 capture -- not a contrived case; a laptop
+# webcam that does not support 4:3 falls back to 16:9 silently, `ideal` in a
+# getUserMedia constraint is a preference, not a requirement -- can land
+# entirely inside the discarded margin and never reach best.pt at all. The
+# general detector, which always sees the full frame, still finds a person or
+# a dog in the same spot; only the pothole path was blind to it.
+#
+# Measured directly: on a synthetic 1280x720 frame with `inference_roi`
+# keeping columns [160, 1120), a real pothole crop centred at column 80 or
+# 1200 -- inside the cropped-away 160px margin on either side -- is found at
+# 0.75-0.78 confidence by best.pt on the uncropped frame and missed completely
+# once the crop is applied. A pothole anywhere in the kept region (including
+# well off-centre, e.g. column 350 or 930) is unaffected either way.
+#
+# The fix is to stop cropping for live pothole inference and run it on the
+# full frame, exactly as the general detector already does. This was checked
+# against test_guidance_matrix.py case R -- the guard for a pothole at 30% of
+# frame width on both a 4:3 and a 16:9 capture, which is what motivated the
+# crop in the first place -- and it still passes uncropped: the dual-scale
+# pass (particularly imgsz=1120) already pushes that object comfortably above
+# the ~290 model-px detection floor without needing the crop's extra
+# magnification, because case R places its object at frame centre, where the
+# crop was never the difference between detecting and not.
+LIVE_POTHOLE_ASPECT_CROP = False
+
 # Latency budget for the interactive path, expressed as the largest rung.
 #
 # 1120, measured rather than assumed. On a 4:3 frame it detects a pothole

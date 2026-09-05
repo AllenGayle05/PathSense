@@ -21,6 +21,7 @@ try:
     from .utils.stabiliser import StabiliserRegistry, DetectionStabiliser, VIDEO_HOLD_SECONDS
     from .utils import guidance as guidance_engine
     from .utils.detector import POTHOLE_CONF, MAX_VIDEO_IMGSZ
+    from .utils.detector import LIVE_POTHOLE_ASPECT_CROP
     from .pathmemory import PathMemoryService
     from .pathmemory.api import build_router as build_memory_router
     from .pathmemory import taxonomy as hazard_taxonomy
@@ -33,6 +34,7 @@ except ImportError:
     from utils.stabiliser import StabiliserRegistry, DetectionStabiliser, VIDEO_HOLD_SECONDS
     from utils import guidance as guidance_engine
     from utils.detector import POTHOLE_CONF, MAX_VIDEO_IMGSZ
+    from utils.detector import LIVE_POTHOLE_ASPECT_CROP
     from pathmemory import PathMemoryService
     from pathmemory.api import build_router as build_memory_router
     from pathmemory import taxonomy as hazard_taxonomy
@@ -772,21 +774,22 @@ async def detect_frame(
         is_mirrored = str(mirrored or "").strip().lower() in (
             "1", "true", "yes", "on")
 
-        # Pothole inference geometry: dual-scale (960, 1120) with the 4:3
-        # aspect crop, chosen over the single-scale imgsz=640 pass that was
-        # briefly deployed here. That single-scale pipeline was restored for
-        # one turn at explicit request to match an older, hand-tested version
-        # of this project, but live testing immediately after confirmed the
-        # measured trade-off in practice: it missed most potholes at ordinary
-        # viewing distance and repeatedly reported "path clear" on frames that
-        # do contain one. That is the same failure this project's own
-        # regression guard (backend/eval/test_guidance_matrix.py, case R) was
-        # written to catch, and it failed that guard (36/44) the moment it was
-        # deployed. LIVE_POTHOLE_IMGSZ / LIVE_POTHOLE_CROP remain defined in
-        # utils/detector.py for anyone who wants that exact old behaviour back,
-        # but they are no longer used on the live path.
+        # Pothole inference geometry: dual-scale (960, 1120), on the FULL
+        # frame -- no 4:3 centre crop. The crop was found to silently discard
+        # a single pothole sitting near the left/right edge of a wider-than-
+        # 4:3 capture before best.pt ever saw it (see LIVE_POTHOLE_ASPECT_CROP
+        # in utils/detector.py for the measurement). Checked against
+        # test_guidance_matrix.py case R -- the regression guard the crop was
+        # originally added for -- which still passes uncropped.
+        #
+        # (Single-scale imgsz=640 was also tried for one turn, at explicit
+        # request, to match an older version of this project; it missed most
+        # potholes at ordinary viewing distance and failed that same guard
+        # 36/44. LIVE_POTHOLE_IMGSZ / LIVE_POTHOLE_CROP remain defined in
+        # utils/detector.py for that exact old behaviour, unused here.)
         raw_detections = detector_stack.detect(
-            frame, use_pothole=use_potholes, use_objects=use_objects)
+            frame, use_pothole=use_potholes, use_objects=use_objects,
+            normalise_aspect=LIVE_POTHOLE_ASPECT_CROP)
 
         # ----------------------------------------------------------------
         # Temporal stabilisation
