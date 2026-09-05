@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import {
   Video, Camera, BarChart3, Volume2, MapPin, Brain, ShieldCheck,
   Activity, ArrowRight, ScanLine, Waves, Footprints, Sparkles,
@@ -63,6 +64,47 @@ const DESTINATIONS = [
 ]
 
 /** Stylised hero visual: the four pipeline stages as a connected flow. */
+/**
+ * A continuously rotating radar-style ring behind the pipeline card.
+ *
+ * Purely decorative -- it does not represent a live measurement, unlike
+ * everything the rest of this project renders -- so it is scoped to the
+ * one place on the site that is explicitly an illustration already (see
+ * the module comment below on PipelineVisual). Three independent layers
+ * moving at different speeds is what reads as "live" rather than as a
+ * single static spinner: a dashed outer ring, a bright conic sweep, and a
+ * small satellite dot orbiting opposite the sweep.
+ */
+function LiveRing() {
+  return (
+    <div className="pointer-events-none absolute -inset-16 -z-10 sm:-inset-24" aria-hidden="true">
+      <motion.div
+        className="absolute inset-0 rounded-full border border-dashed border-white/[0.08]"
+        animate={{ rotate: 360 }}
+        transition={{ duration: 40, repeat: Infinity, ease: 'linear' }}
+      />
+      <motion.div
+        className="absolute inset-6 rounded-full opacity-70 sm:inset-10"
+        style={{
+          background:
+            'conic-gradient(from 0deg, transparent 0%, transparent 78%, rgba(34,211,238,0.9) 92%, rgba(168,85,247,0.7) 98%, transparent 100%)',
+          maskImage: 'radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2px), black 100%, transparent 100%)',
+          WebkitMaskImage: 'radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2px), black 100%, transparent 100%)',
+        }}
+        animate={{ rotate: 360 }}
+        transition={{ duration: 6, repeat: Infinity, ease: 'linear' }}
+      />
+      <motion.div
+        className="absolute inset-6 sm:inset-10"
+        animate={{ rotate: -360 }}
+        transition={{ duration: 14, repeat: Infinity, ease: 'linear' }}
+      >
+        <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-300 shadow-[0_0_10px_3px_rgba(34,211,238,0.6)]" />
+      </motion.div>
+    </div>
+  )
+}
+
 function PipelineVisual() {
   const [active, setActive] = useState(0)
   useEffect(() => {
@@ -74,6 +116,7 @@ function PipelineVisual() {
     <div className="relative">
       {/* soft aura */}
       <div className="pointer-events-none absolute -inset-8 rounded-[2rem] bg-gradient-to-br from-cyan-500/10 via-violet-500/10 to-amber-500/10 blur-3xl" />
+      <LiveRing />
 
       <div className="relative rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-white/[0.07] to-white/[0.02] p-2 backdrop-blur-xl">
         <div className="rounded-[1.4rem] border border-white/[0.06] bg-[#070b18]/80 p-6 sm:p-7">
