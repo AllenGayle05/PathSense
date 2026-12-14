@@ -79,9 +79,26 @@ BOX_SMOOTHING = 0.75
 # user may already have moved the camera onto something else.
 HOLD_SECONDS = 0.30
 
-# Uploaded video runs at the clip's own frame rate and nothing swaps in front
-# of the lens mid-clip, so a longer bridge is both safe and visibly smoother.
-VIDEO_HOLD_SECONDS = 1.2
+# Uploaded video runs at the clip's own frame rate, so a bridge slightly longer
+# than one inference interval keeps a hazard from blinking when a single
+# inference misses it.
+#
+# This was 1.2 s, on the reasoning that "nothing swaps in front of the lens
+# mid-clip, so a longer bridge is safe". That reasoning ignored the camera's
+# own motion. At 25 fps, 1.2 s is thirty frames, over which a forward-moving
+# camera travels far enough that a held box no longer sits on the hazard that
+# produced it. Measured on sample_video.mp4 (stride 6, one inference interval
+# = 0.24 s):
+#
+#     hold   boxes drawn   coasting   overlapping pairs   empty frames
+#     0.30 s     958         14.5%            19             76/375
+#     1.20 s    2263         63.8%           193             53/375
+#
+# At 1.2 s nearly two thirds of every box drawn was stale, and heavily
+# overlapping boxes rose 10x -- one pothole wearing several rectangles, and
+# rectangles left behind on road the hazard had already left. The longer hold
+# bought only 23 fewer empty frames for that. 0.30 s matches the live path.
+VIDEO_HOLD_SECONDS = 0.30
 
 # Cleanup horizon: state older than this is discarded outright.
 DROP_SECONDS = 2.0

@@ -1,8 +1,30 @@
 import * as React from 'react'
 import { NavLink } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
+import AccentLine from './ScanLine'
+import { PAGE_THEME } from '../theme/pageTheme'
+import { useLocation } from 'react-router-dom'
+
+
+/**
+ * The navbar wears the accent of the page below it, and carries the same
+ * travelling accent line every page uses on its cards. It is the one element
+ * present on every route, so it is where the per-page identity is easiest to
+ * read: the underline changes colour as you move between sections.
+ */
+const ROUTE_THEME = {
+  '/': PAGE_THEME.home,
+  '/upload': PAGE_THEME.upload,
+  '/webcam': PAGE_THEME.webcam,
+  '/vision-insights': PAGE_THEME.insights,
+  '/path-memory': PAGE_THEME.memory,
+  '/civic-connect': PAGE_THEME.civic,
+  '/status': PAGE_THEME.status,
+}
 
 export default function Navbar() {
+  const { pathname } = useLocation()
+  const theme = ROUTE_THEME[pathname] || PAGE_THEME.home
   const [isOpen, setIsOpen] = React.useState(false)
 
   const toggleMenu = () => setIsOpen(!isOpen)
@@ -19,6 +41,8 @@ export default function Navbar() {
 
   return (
     <nav className="fixed w-full top-0 z-50 gradient-bg shadow-lg">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-white/[0.07]" />
+      <AccentLine tone={theme.line} duration={4.5} className="!top-auto bottom-0" />
       <div className="max-w-7xl mx-auto px-4">
         <div className="flex justify-between items-center h-16">
           {/* Logo */}

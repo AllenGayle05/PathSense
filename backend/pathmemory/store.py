@@ -200,6 +200,38 @@ class HazardStore:
             out.append(d)
         return out
 
+    def recent_events(self, limit=60):
+        """Recent observations across all hazards, as a lifecycle feed.
+
+        `history()` answers "what happened to this hazard"; this answers "what
+        has the system been learning lately", which is the view that makes the
+        memory mechanism legible to someone watching a demo. Each row is joined
+        to its hazard so the feed can show class, persistence and the status the
+        record now holds.
+        """
+        conn = self._conn()
+        rows = conn.execute(
+            "SELECT o.obs_id, o.hazard_id, o.ts, o.kind, o.det_conf, "
+            "       o.llr, o.log_odds_after, o.source, "
+            "       h.hazard_type, h.status, h.visits, h.observations, "
+            "       h.lat, h.lon "
+            "FROM observations o JOIN hazards h ON h.id = o.hazard_id "
+            "ORDER BY o.ts DESC LIMIT ?", (int(limit),)).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["p_after"] = evidence.prob(d.get("log_odds_after") or 0.0)
+            d["persistence"] = ("recurrent"
+                                if taxonomy.is_recurrent(d["hazard_type"])
+                                else "static")
+            # The first observation of a record is its creation; every later one
+            # is a re-observation of something already known.
+            d["outcome"] = "NEW" if int(d.get("observations") or 1) <= 1 else "MATCHED"
+            d["anticipatable"] = (d["persistence"] == "static"
+                                  and d["status"] == evidence.STATUS_ACTIVE)
+            out.append(d)
+        return out
+
     def list_hazards(self, status=None, hazard_type=None, search=None,
                      bbox=None, order="last_seen", limit=200, offset=0,
                      include_expired=True):

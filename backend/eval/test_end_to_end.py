@@ -96,6 +96,10 @@ def post_detect(base, jpeg, session_id=None, fix=None, memory=False,
         data["session_id"] = session_id
     if memory:
         data["memory"] = "true"
+        # Tag every write this suite makes as a verification run. Without it the
+        # endpoint defaults to "live", and a regression run would leave records
+        # in the shared database that are indistinguishable from a real walk.
+        data["memory_source"] = "verification"
     if multi_class:
         data["hazard_classes"] = "all"
     if fix:
@@ -136,7 +140,10 @@ def walk(base, session_id, jpeg, origin, bearing, n_steps=14, step_m=1.4,
 
 def end_session(base, session_id):
     r = requests.post(base + "/api/memory/session/%s/end" % session_id,
-                      json={"frame_width": 1280, "frame_height": 720},
+                      json={"frame_width": 1280, "frame_height": 720,
+                            # In-flight tracks are committed here, so this call
+                            # needs the same verification tag as the frames.
+                            "source": "verification"},
                       timeout=60)
     r.raise_for_status()
     return r.json()
@@ -353,7 +360,7 @@ def main():
         return {"hazard_type": "pothole", "lat": lat, "lon": lon,
                 "pos_var_m2": 30.0, "confidence": conf, "urgency": 0.5,
                 "scale": 0.02, "track_len": 8, "quality": 0.62,
-                "gps_accuracy_m": 6.0, "range_m": 5.0, "source": "e2e"}
+                "gps_accuracy_m": 6.0, "range_m": 5.0, "source": "verification"}
 
     on_path = project_range_bearing(site[0], site[1], 25.0, 0.0)     # dead ahead
     off_path = project_range_bearing(site[0], site[1], 25.0, 75.0)   # ~24 m aside

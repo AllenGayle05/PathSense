@@ -12,7 +12,7 @@ the user what to do about them.
 - **Civic Connect** — hazard reports for authorities
 - **Path Memory** — persistent spatial memory of hazards, so the system can warn
   about a hazard *before the camera can see it*. See
-  [PATH_MEMORY.md](PATH_MEMORY.md).
+  [research/docs/PATH_MEMORY.md](research/docs/PATH_MEMORY.md).
 
 ## Project Structure
 
@@ -32,7 +32,7 @@ PathSense/
 │  │  ├─ governor.py         adaptive speech-rate governor
 │  │  ├─ urgency.py          proximity-weighted hazard selection
 │  │  └─ video.py            uploaded-video processing
-│  ├─ pathmemory/            Path Memory (see PATH_MEMORY.md)
+│  ├─ pathmemory/            Path Memory (see research/docs/PATH_MEMORY.md)
 │  │  ├─ geo.py              geodesy + geohash spatial index
 │  │  ├─ taxonomy.py         hazard types; static vs recurrent
 │  │  ├─ localise.py         box + GPS fix → position with covariance
@@ -58,8 +58,19 @@ PathSense/
 │  │  └─ api/                statusApi, memoryApi
 │  └─ (React + Vite + Tailwind)
 │
-├─ paper/                    IEEE submission materials
-├─ PATH_MEMORY.md            Path Memory design, algorithms and results
+├─ research/                 all research material
+│  ├─ README.md             index: which document is authoritative
+│  ├─ MEMORY_EVALUATION.md  the Path Memory evaluation and its results
+│  ├─ docs/                 dataset audits, model experiments, reviews, plans
+│  ├─ experiments/          every experiment script
+│  ├─ demo/                 recorded proof: videos, evidence, verification
+│  ├─ results/              experiment output JSON (the evidence of record)
+│  ├─ dataset/ eval/        dataset construction and detector evaluation
+│  └─ verify_claims.py      guards every documented number against its artefact
+│
+├─ paper/                   IEEE submission materials and figure data
+├─ run.py                   single entry point for the backend
+├─ ARCHITECTURE.md          system architecture
 └─ README.md
 ```
 
@@ -131,9 +142,17 @@ The hazard database is created automatically at `backend/data/path_memory.db`
 python backend/eval/run_all.py --base http://127.0.0.1:8000
 
 # the three acceptance suites individually
-python backend/eval/test_end_to_end.py     --base http://127.0.0.1:8000   # 61 checks
-python backend/eval/test_guidance_matrix.py --base http://127.0.0.1:8000  # 32 checks
-python backend/eval/test_memory_demo.py    --base http://127.0.0.1:8000   # 14 checks
+python backend/eval/test_end_to_end.py      --base http://127.0.0.1:8000  # 62 checks
+python backend/eval/test_guidance_matrix.py --base http://127.0.0.1:8000  # 44 checks
+python backend/eval/test_memory_demo.py     --base http://127.0.0.1:8000  # 14 checks
+```
+
+Research-side verification:
+
+```powershell
+python research/verify_claims.py            # 94 documented numbers vs their artefacts
+python research/demo/verify_proof.py        # 38 checks on the recorded proof
+python research/demo/verify_voiceover.py    # 16 checks on the narrated cut
 ```
 
 `test_guidance_matrix.py` covers detection, class-aware guidance, left/right/

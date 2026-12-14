@@ -22,6 +22,8 @@ import argparse
 import json
 import os
 import sys
+import random
+import uuid
 import time
 
 import cv2
@@ -103,8 +105,15 @@ def main():
 
     # Two well-separated places, offset per run so repeated runs of this
     # script do not collide with each other.
-    stamp = int(time.time()) % 10000
-    site_a = (12.0 + stamp / 100000.0, 77.0 + stamp / 100000.0)
+    # Sites must be far enough apart BETWEEN runs that two executions of this
+    # script never associate with each other's records. The previous offset was
+    # int(time.time()) % 10000 / 100000 degrees, which moves the site by about
+    # 1.1 m per elapsed second -- so two runs a few minutes apart landed inside
+    # the association radius and the second run inherited the first run's
+    # hazards, making observation counts look flat. A large random offset makes
+    # collision effectively impossible.
+    rnd = random.Random(uuid.uuid4().int)
+    site_a = (12.0 + rnd.uniform(0.0, 4.0), 77.0 + rnd.uniform(0.0, 4.0))
     site_b = (site_a[0] + 0.04, site_a[1] + 0.04)      # roughly 6 km away
 
     print("site A: %.5f, %.5f   site B: %.5f, %.5f   GPS accuracy ±%.0f m\n"

@@ -1,0 +1,650 @@
+{
+  "generated_at": "2026-09-06 12:40:34",
+  "demonstration_type": "controlled indoor replay (stationary_test)",
+  "is_field_validation": false,
+  "disclaimer": "Controlled indoor demonstration of the deployed Path Memory implementation. Coordinates are scripted; recorded road video supplies the imagery. This is functional validation of the mechanism, NOT field validation.",
+  "frozen_constants_reported_by_running_system": {
+    "revisit_gap_s": 600.0,
+    "confirm_visits": 2,
+    "p_active": 0.65,
+    "p_aging": 0.35,
+    "l_max": 6.0,
+    "l_min": -6.0
+  },
+  "config_full": {
+    "association": {
+      "chi2_gate_2dof": 5.99,
+      "new_hazard_density_per_m2": 2.5e-05,
+      "min_pos_var_m2": 4.0,
+      "scale_weight": 0.35,
+      "min_accept_score": 0.0,
+      "min_margin_over_runner_up": 0.5
+    },
+    "alignment": {
+      "search_radius_m": 35.0,
+      "vote_bin_m": 3.0,
+      "inlier_radius_m": 4.5,
+      "min_support": 3,
+      "offset_prior_sigma_m": 12.0,
+      "max_offset_m": 30.0,
+      "residual_gps_var_m2": 6.0
+    },
+    "evidence": {
+      "l_max": 6.0,
+      "l_min": -6.0,
+      "llr_pos_max": 1.6,
+      "llr_neg_max": 1.2,
+      "detector_recall": 0.7,
+      "detector_fpr": 0.1,
+      "p_active": 0.65,
+      "p_aging": 0.35,
+      "confirm_visits": 2,
+      "revisit_gap_s": 600.0
+    },
+    "relevance": {
+      "body_half_width_m": 1.1,
+      "sigma_k": 1.5,
+      "max_corridor_m": 12.0,
+      "horizon_m": 80.0,
+      "max_tte_s": 25.0,
+      "min_tte_s": 2.0,
+      "max_undirected_radius_m": 22.0,
+      "effective_range_at_walking_pace_m": 33.8,
+      "reaction_margin_s": 1.5,
+      "default_tau_ms": 1600.0
+    },
+    "localisation": {
+      "hfov_deg": 65.0,
+      "min_range_m": 0.8,
+      "max_range_m": 12.0,
+      "range_sigma_frac": 0.35,
+      "bearing_sigma_deg": 12.0
+    },
+    "service": {
+      "query_radius_m": 100.0,
+      "min_track_len_for_memory": 4,
+      "max_gps_accuracy_for_write_m": 35.0,
+      "max_gps_accuracy_for_verification_m": 200.0,
+      "verification_sources": [
+        "stationary_test",
+        "verification"
+      ],
+      "recurrent_merge_radius_m": 25.0
+    },
+    "taxonomy": {
+      "pothole": {
+        "key": "pothole",
+        "label": "Pothole",
+        "phrase": "pothole",
+        "persistence": "static",
+        "group": "surface",
+        "base_severity": 0.85,
+        "half_life_days": 120.0,
+        "min_confidence": 0.35
+      },
+      "debris": {
+        "key": "debris",
+        "label": "Debris",
+        "phrase": "debris",
+        "persistence": "static",
+        "group": "surface",
+        "base_severity": 0.6,
+        "half_life_days": 7.0,
+        "min_confidence": 0.45
+      },
+      "barrier": {
+        "key": "barrier",
+        "label": "Barrier",
+        "phrase": "barrier",
+        "persistence": "static",
+        "group": "obstruction",
+        "base_severity": 0.75,
+        "half_life_days": 21.0,
+        "min_confidence": 0.45
+      },
+      "pole": {
+        "key": "pole",
+        "label": "Pole or post",
+        "phrase": "post",
+        "persistence": "static",
+        "group": "obstruction",
+        "base_severity": 0.7,
+        "half_life_days": 365.0,
+        "min_confidence": 0.45
+      },
+      "street_furniture": {
+        "key": "street_furniture",
+        "label": "Street furniture",
+        "phrase": "obstacle",
+        "persistence": "static",
+        "group": "obstruction",
+        "base_severity": 0.55,
+        "half_life_days": 180.0,
+        "min_confidence": 0.45
+      },
+      "vegetation": {
+        "key": "vegetation",
+        "label": "Vegetation",
+        "phrase": "planter",
+        "persistence": "static",
+        "group": "obstruction",
+        "base_severity": 0.4,
+        "half_life_days": 60.0,
+        "min_confidence": 0.5
+      },
+      "person": {
+        "key": "person",
+        "label": "Pedestrian traffic",
+        "phrase": "people",
+        "persistence": "recurrent",
+        "group": "dynamic",
+        "base_severity": 0.35,
+        "half_life_days": 14.0,
+        "min_confidence": 0.45
+      },
+      "animal": {
+        "key": "animal",
+        "label": "Animals",
+        "phrase": "animals",
+        "persistence": "recurrent",
+        "group": "dynamic",
+        "base_severity": 0.55,
+        "half_life_days": 14.0,
+        "min_confidence": 0.45
+      },
+      "cycle": {
+        "key": "cycle",
+        "label": "Cycle traffic",
+        "phrase": "cycles",
+        "persistence": "recurrent",
+        "group": "dynamic",
+        "base_severity": 0.6,
+        "half_life_days": 14.0,
+        "min_confidence": 0.45
+      },
+      "vehicle": {
+        "key": "vehicle",
+        "label": "Vehicle traffic",
+        "phrase": "vehicles",
+        "persistence": "recurrent",
+        "group": "dynamic",
+        "base_severity": 0.9,
+        "half_life_days": 21.0,
+        "min_confidence": 0.45
+      },
+      "heavy_vehicle": {
+        "key": "heavy_vehicle",
+        "label": "Heavy vehicle traffic",
+        "phrase": "large vehicles",
+        "persistence": "recurrent",
+        "group": "dynamic",
+        "base_severity": 0.95,
+        "half_life_days": 21.0,
+        "min_confidence": 0.45
+      }
+    }
+  },
+  "stats": {
+    "total_hazards": 22,
+    "active": 5,
+    "aging": 1,
+    "expired": 0,
+    "provisional": 16,
+    "high_severity": 1,
+    "recently_confirmed": 6,
+    "multi_visit_hazards": 6,
+    "static_hazards": 17,
+    "recurrent_hazards": 5,
+    "by_type": [
+      {
+        "hazard_type": "pothole",
+        "label": "Pothole",
+        "count": 17,
+        "mean_severity": 0.596
+      },
+      {
+        "hazard_type": "person",
+        "label": "Pedestrian traffic",
+        "count": 4,
+        "mean_severity": 0.385
+      },
+      {
+        "hazard_type": "heavy_vehicle",
+        "label": "Heavy vehicle traffic",
+        "count": 1,
+        "mean_severity": 0.888
+      }
+    ],
+    "by_status": {
+      "active": 5,
+      "aging": 1,
+      "provisional": 16
+    },
+    "observations_total": 76,
+    "observations_by_kind": {
+      "positive": 76
+    },
+    "mean_observations_per_hazard": 3.45,
+    "total_observations_recorded": 76,
+    "mean_visits_per_hazard": 1.27,
+    "total_announcements": 2,
+    "mean_pos_var_m2": 56.53,
+    "observations_per_hazard_ratio": 3.45,
+    "first_observation": 1788677180.3251789,
+    "last_observation": 1788677884.5197172,
+    "db_size_bytes": 98304,
+    "generated_at": 1788678634.2531333,
+    "active_sessions": 0,
+    "taxonomy_size": 11
+  },
+  "exemplar_hazard": {
+    "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+    "hazard_type": "pothole",
+    "location": {
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766
+    },
+    "source": "stationary_test",
+    "status": "active",
+    "visits": 2,
+    "observations": 11,
+    "log_odds": 4.7959,
+    "confidence": 0.9918,
+    "confidence_pct": 99.2,
+    "persistence": "static",
+    "severity": 0.6353,
+    "first_observation": "2026-09-06 12:16:20",
+    "last_observation_of_visit_1": "2026-09-06 12:16:23",
+    "second_visit_first_observation": "2026-09-06 12:27:26",
+    "gap_seconds": 662.7,
+    "gap_definition": "last observation of visit 1 to first observation of visit 2; this is the consecutive-observation gap the revisit rule evaluates",
+    "total_span_seconds": 666.1,
+    "gap_satisfies_revisit_rule": true,
+    "visit_clusters": [
+      {
+        "visit": 1,
+        "observations": 5,
+        "from": "2026-09-06 12:16:20",
+        "to": "2026-09-06 12:16:23"
+      },
+      {
+        "visit": 2,
+        "observations": 6,
+        "from": "2026-09-06 12:27:26",
+        "to": "2026-09-06 12:28:04"
+      }
+    ],
+    "observation_sources": {
+      "stationary_test": 11
+    },
+    "db_row_matches_api": true
+  },
+  "evidence_trail": [
+    {
+      "ts": "2026-09-06 12:16:20",
+      "kind": "positive",
+      "detector_confidence": 0.754,
+      "llr": 0.882,
+      "confidence_after": 0.7073
+    },
+    {
+      "ts": "2026-09-06 12:16:21",
+      "kind": "positive",
+      "detector_confidence": 0.504,
+      "llr": 0.05,
+      "confidence_after": 0.7175
+    },
+    {
+      "ts": "2026-09-06 12:16:22",
+      "kind": "positive",
+      "detector_confidence": 0.485,
+      "llr": 0.038,
+      "confidence_after": 0.7251
+    },
+    {
+      "ts": "2026-09-06 12:16:23",
+      "kind": "positive",
+      "detector_confidence": 0.66,
+      "llr": 0.518,
+      "confidence_after": 0.8158
+    },
+    {
+      "ts": "2026-09-06 12:16:23",
+      "kind": "positive",
+      "detector_confidence": 0.626,
+      "llr": 0.38,
+      "confidence_after": 0.8663
+    },
+    {
+      "ts": "2026-09-06 12:27:26",
+      "kind": "positive",
+      "detector_confidence": 0.754,
+      "llr": 0.882,
+      "confidence_after": 0.94
+    },
+    {
+      "ts": "2026-09-06 12:27:27",
+      "kind": "positive",
+      "detector_confidence": 0.504,
+      "llr": 0.05,
+      "confidence_after": 0.9427
+    },
+    {
+      "ts": "2026-09-06 12:27:28",
+      "kind": "positive",
+      "detector_confidence": 0.485,
+      "llr": 0.038,
+      "confidence_after": 0.9447
+    },
+    {
+      "ts": "2026-09-06 12:27:29",
+      "kind": "positive",
+      "detector_confidence": 0.66,
+      "llr": 0.518,
+      "confidence_after": 0.9663
+    },
+    {
+      "ts": "2026-09-06 12:27:29",
+      "kind": "positive",
+      "detector_confidence": 0.626,
+      "llr": 0.38,
+      "confidence_after": 0.9767
+    },
+    {
+      "ts": "2026-09-06 12:28:04",
+      "kind": "positive",
+      "detector_confidence": 0.754,
+      "llr": 1.059,
+      "confidence_after": 0.9918
+    }
+  ],
+  "lifecycle_events_for_exemplar": [
+    {
+      "obs_id": 70,
+      "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+      "ts": 1788677884.5197172,
+      "kind": "positive",
+      "det_conf": 0.7544918656349182,
+      "llr": 1.0585594964515224,
+      "log_odds_after": 4.795854290653418,
+      "source": "stationary_test",
+      "hazard_type": "pothole",
+      "status": "active",
+      "visits": 2,
+      "observations": 11,
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766,
+      "p_after": 0.9918037968899526,
+      "persistence": "static",
+      "outcome": "MATCHED",
+      "anticipatable": true
+    },
+    {
+      "obs_id": 50,
+      "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+      "ts": 1788677849.939491,
+      "kind": "positive",
+      "det_conf": 0.6257870097955068,
+      "llr": 0.38043108379044355,
+      "log_odds_after": 3.7373120743180617,
+      "source": "stationary_test",
+      "hazard_type": "pothole",
+      "status": "active",
+      "visits": 2,
+      "observations": 11,
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766,
+      "p_after": 0.9767360630575738,
+      "persistence": "static",
+      "outcome": "MATCHED",
+      "anticipatable": true
+    },
+    {
+      "obs_id": 44,
+      "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+      "ts": 1788677849.444105,
+      "kind": "positive",
+      "det_conf": 0.6598924696445465,
+      "llr": 0.5181734662198474,
+      "log_odds_after": 3.3568812128792214,
+      "source": "stationary_test",
+      "hazard_type": "pothole",
+      "status": "active",
+      "visits": 2,
+      "observations": 11,
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766,
+      "p_after": 0.966329448676296,
+      "persistence": "static",
+      "outcome": "MATCHED",
+      "anticipatable": true
+    },
+    {
+      "obs_id": 41,
+      "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+      "ts": 1788677848.4107535,
+      "kind": "positive",
+      "det_conf": 0.48504337668418884,
+      "llr": 0.03816041429651674,
+      "log_odds_after": 2.8387081388789106,
+      "source": "stationary_test",
+      "hazard_type": "pothole",
+      "status": "active",
+      "visits": 2,
+      "observations": 11,
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766,
+      "p_after": 0.944732048489809,
+      "persistence": "static",
+      "outcome": "MATCHED",
+      "anticipatable": true
+    },
+    {
+      "obs_id": 34,
+      "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+      "ts": 1788677847.4105396,
+      "kind": "positive",
+      "det_conf": 0.5041066110134125,
+      "llr": 0.04980059930114524,
+      "log_odds_after": 2.8005480993080036,
+      "source": "stationary_test",
+      "hazard_type": "pothole",
+      "status": "active",
+      "visits": 2,
+      "observations": 11,
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766,
+      "p_after": 0.9427054351691511,
+      "persistence": "static",
+      "outcome": "MATCHED",
+      "anticipatable": true
+    },
+    {
+      "obs_id": 28,
+      "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+      "ts": 1788677846.4012063,
+      "kind": "positive",
+      "det_conf": 0.7544918656349182,
+      "llr": 0.882132913709602,
+      "log_odds_after": 2.7507478712392444,
+      "source": "stationary_test",
+      "hazard_type": "pothole",
+      "status": "active",
+      "visits": 2,
+      "observations": 11,
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766,
+      "p_after": 0.9399555728917678,
+      "persistence": "static",
+      "outcome": "MATCHED",
+      "anticipatable": true
+    },
+    {
+      "obs_id": 23,
+      "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+      "ts": 1788677183.7370667,
+      "kind": "positive",
+      "det_conf": 0.6257870097955068,
+      "llr": 0.38043108379044355,
+      "log_odds_after": 1.8686980176109333,
+      "source": "stationary_test",
+      "hazard_type": "pothole",
+      "status": "active",
+      "visits": 2,
+      "observations": 11,
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766,
+      "p_after": 0.8663075553661462,
+      "persistence": "static",
+      "outcome": "MATCHED",
+      "anticipatable": true
+    },
+    {
+      "obs_id": 17,
+      "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+      "ts": 1788677183.2475538,
+      "kind": "positive",
+      "det_conf": 0.6598924696445465,
+      "llr": 0.5181734662198474,
+      "log_odds_after": 1.4882670312309232,
+      "source": "stationary_test",
+      "hazard_type": "pothole",
+      "status": "active",
+      "visits": 2,
+      "observations": 11,
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766,
+      "p_after": 0.8158180209665451,
+      "persistence": "static",
+      "outcome": "MATCHED",
+      "anticipatable": true
+    },
+    {
+      "obs_id": 14,
+      "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+      "ts": 1788677182.2980683,
+      "kind": "positive",
+      "det_conf": 0.48504337668418884,
+      "llr": 0.03816041429651674,
+      "log_odds_after": 0.9700936881690325,
+      "source": "stationary_test",
+      "hazard_type": "pothole",
+      "status": "active",
+      "visits": 2,
+      "observations": 11,
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766,
+      "p_after": 0.7251381714353379,
+      "persistence": "static",
+      "outcome": "MATCHED",
+      "anticipatable": true
+    },
+    {
+      "obs_id": 7,
+      "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+      "ts": 1788677181.3406107,
+      "kind": "positive",
+      "det_conf": 0.5041066110134125,
+      "llr": 0.04980059930114524,
+      "log_odds_after": 0.9319333932415167,
+      "source": "stationary_test",
+      "hazard_type": "pothole",
+      "status": "active",
+      "visits": 2,
+      "observations": 11,
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766,
+      "p_after": 0.7174673643920716,
+      "persistence": "static",
+      "outcome": "MATCHED",
+      "anticipatable": true
+    },
+    {
+      "obs_id": 1,
+      "hazard_id": "1da2a95de18e4986b230b7641bcc2243",
+      "ts": 1788677180.3251789,
+      "kind": "positive",
+      "det_conf": 0.7544918656349182,
+      "llr": 0.882132913709602,
+      "log_odds_after": 0.882132913709602,
+      "source": "stationary_test",
+      "hazard_type": "pothole",
+      "status": "active",
+      "visits": 2,
+      "observations": 11,
+      "lat": 12.949995261174847,
+      "lon": 77.60017120120766,
+      "p_after": 0.7072640181582853,
+      "persistence": "static",
+      "outcome": "MATCHED",
+      "anticipatable": true
+    }
+  ],
+  "lifecycle_event_summary": {
+    "total_events": 76,
+    "new": 16,
+    "matched": 60,
+    "anticipatable": 51,
+    "NOTE": "/api/memory/events joins each observation to its hazard's CURRENT status and visit count (store.recent_events). It is a state feed, not a transition log. The provisional->active transition is evidenced by the before/after database snapshots below, which were captured at different times."
+  },
+  "database_snapshots": {
+    "after_visit_1": {
+      "captured_at": "2026-09-06 12:19:31",
+      "total_hazards": 6,
+      "by_status": {
+        "provisional": 6
+      },
+      "by_source": {
+        "stationary_test": 6
+      },
+      "by_visits": {
+        "1": 6
+      }
+    },
+    "after_visit_2": {
+      "captured_at": "2026-09-06 12:27:46",
+      "total_hazards": 6,
+      "by_status": {
+        "aging": 1,
+        "active": 5
+      },
+      "by_source": {
+        "stationary_test": 6
+      },
+      "by_visits": {
+        "2": 6
+      }
+    }
+  },
+  "anticipatory_query_camera_off": {
+    "nearby": 8,
+    "relevant": [],
+    "rejected_by_reason": {
+      "not_yet_actionable": 6,
+      "provisional": 2
+    },
+    "radius_m": 120.0,
+    "heading_deg": 90.0
+  },
+  "database": {
+    "path": "C:\\DOW\\PathSense\\backend\\data\\path_memory.db",
+    "hazards_by_status": {
+      "active": 5,
+      "aging": 1,
+      "provisional": 16
+    },
+    "hazards_by_source": {
+      "stationary_test": 22
+    },
+    "all_records_controlled": true
+  },
+  "integrity": {
+    "best_pt_sha256": "ad678b86fcb41d15f8158d69e0d1f70bb539e018440eebeefa3755ce7dc417c3",
+    "best_pt_bytes": 6248810,
+    "best_pt_git_modified": false,
+    "core_files_with_diffs": [],
+    "git_commit": "7bdb22e",
+    "git_branch": "livewebcam-fixes",
+    "core_files_all_unchanged": true
+  }
+}

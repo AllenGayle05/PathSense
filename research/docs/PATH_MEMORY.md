@@ -19,11 +19,11 @@ ways that a detector alone cannot provide:
 1. **Anticipation.** A camera resolves a ground-level hazard at a few metres —
    roughly 5 s of walking. A remembered hazard is known tens of metres out. The
    warning can therefore be *scheduled while the channel is idle* instead of
-   contending for it during the emergency. Measured: **6.5 s → 23.2 s of lead
-   time, a 3.6× gain**.
+   contending for it during the emergency. Measured: **6.5 s → 23.0 s of lead
+   time, a 3.5× gain**.
 
 2. **Coverage.** The detector has finite recall, so it misses hazards on any
-   given pass. Memory does not depend on this pass. Measured: **75.5 % → 100 %
+   given pass. Memory does not depend on this pass. Measured: **75.4 % → 100 %
    hazard coverage**.
 
 3. **Selectivity.** Knowing *where* a hazard is allows the system to ask whether
@@ -481,28 +481,29 @@ Insights, Civic Connect, System Status all still routed and building.
 
 | Method | B³ F1 | P | R | dup. factor |
 |---|---|---|---|---|
-| No association | — | — | — | 5.00 |
-| Independent association | 0.774 | 0.792 | 0.775 | 1.55 |
-| **+ alignment + consolidation (full)** | **0.807** | 0.767 | 0.856 | **1.18** |
-| Oracle-tuned fixed radius | 0.798 | — | — | 1.09 |
+| No association | — | — | — | 6.00 |
+| Independent association | 0.757 | 0.752 | 0.778 | 1.46 |
+| **+ alignment + consolidation (full)** | **0.802** | 0.776 | 0.836 | **1.27** |
+| Oracle-tuned fixed radius | 0.792 | — | — | 1.11 |
 
-Duplicate reduction vs no association: **76.4 %**. Coverage: **100 %**. Gain
-from alignment and consolidation: **+0.033 F1**. Against a single deployable
-fixed radius across GNSS conditions: **+0.041 F1**.
+Duplicate reduction vs no association: **78.8 %**. Coverage: **100 %**. Gain
+from alignment and consolidation: **+0.045 F1**. Against a single deployable
+fixed radius across GNSS conditions: **+0.048 F1**.
 
 **Robustness to GNSS quality** — the comparison that matters:
 
 | Visit bias σ | Path Memory | Oracle radius (retuned) | Fixed 20 m radius |
 |---|---|---|---|
-| 2 m | 0.852 | 0.851 (15 m) | 0.834 |
-| 5 m | 0.795 | 0.792 (20 m) | 0.792 |
-| 9 m | 0.701 | 0.710 (30 m) | 0.646 |
-| 14 m | **0.625** | 0.595 (30 m) | 0.503 |
+| 2 m | 0.845 | 0.851 (15 m) | 0.834 |
+| 5 m | 0.802 | 0.792 (20 m) | 0.792 |
+| 9 m | 0.694 | 0.710 (30 m) | 0.646 |
+| 14 m | **0.627** | 0.595 (30 m) | 0.503 |
 
 Path Memory uses **one configuration** for every row. The radius baseline needs
 retuning from 15 m to 30 m, and an oracle to know which — in deployment it does
 not, and the noise level changes within a single walk. Mean gain over the
-deployable fixed radius: **+0.050 F1**, rising to **+0.122** at high noise.
+deployable fixed radius: **+0.048 F1**, rising to **+0.124** at the highest
+noise condition tested (visit bias sigma = 14 m).
 
 **Relevance — lead time vs wasted audio budget:**
 
@@ -520,8 +521,8 @@ of the audio budget.
 
 | Metric | Detection only | Memory |
 |---|---|---|
-| Mean lead time | 6.48 s | **23.18 s** (3.58×) |
-| Hazard coverage | 75.5 % | **100 %** |
+| Mean lead time | 6.48 s | **22.97 s** (3.54×) |
+| Hazard coverage | 75.4 % | **100 %** |
 
 Deliverability as the camera resolves less (rain, shadow, occlusion):
 

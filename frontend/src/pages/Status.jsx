@@ -5,6 +5,9 @@ import {
   CheckCircle2, XCircle, AlertCircle, Activity,
 } from 'lucide-react'
 import ScrollReveal from '../components/ScrollReveal'
+import AmbientBackdrop from '../components/AmbientBackdrop'
+import AccentLine, { SectionRule } from '../components/ScanLine'
+import { PAGE_THEME } from '../theme/pageTheme'
 
 /**
  * System Status.
@@ -23,7 +26,7 @@ import ScrollReveal from '../components/ScrollReveal'
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 
 const ENDPOINTS = [
-  { method: 'POST', path: '/detect', desc: 'Single-frame detection for Live Webcam -- both models, guidance, optional Path Memory write.', accent: 'from-cyan-400 to-blue-500' },
+  { method: 'POST', path: '/detect', desc: 'Single-frame detection for Live Webcam -- both models, guidance, optional Path Memory write.', accent: 'from-lime-400 to-teal-500' },
   { method: 'POST', path: '/detect-video', desc: 'Frame-by-frame detection over an uploaded clip, returns an annotated video.', accent: 'from-violet-400 to-fuchsia-500' },
   { method: 'GET', path: '/api/memory/hazards', desc: 'Remembered hazards, filtered or near a GPS fix.', accent: 'from-amber-400 to-orange-500' },
   { method: 'GET', path: '/docs', desc: 'Interactive Swagger UI for every route on this server.', accent: 'from-emerald-400 to-teal-500' },
@@ -32,7 +35,12 @@ const ENDPOINTS = [
 function GlassCard({ children, className = '', accent }) {
   return (
     <div className={`relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] ${className}`}>
-      {accent && <div className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${accent} opacity-60`} />}
+      {accent && (
+        <>
+          <div className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${accent} opacity-50`} />
+          <AccentLine tone={T.line} duration={3.4} />
+        </>
+      )}
       {children}
     </div>
   )
@@ -46,6 +54,8 @@ function PulseDot({ ok }) {
     </span>
   )
 }
+
+const T = PAGE_THEME.status
 
 export default function Status() {
   const [payload, setPayload] = useState(null)
@@ -82,7 +92,7 @@ export default function Status() {
 
   const cards = [
     {
-      label: 'Backend', icon: Server, accent: 'from-cyan-400 to-blue-500',
+      label: 'Backend', icon: Server, accent: 'from-lime-400 to-teal-500',
       value: reachable ? 'Online' : 'Unreachable', ok: reachable,
       sub: reachable ? API_BASE_URL : 'Waiting for a response…',
     },
@@ -107,18 +117,14 @@ export default function Status() {
 
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <div className="absolute inset-0 -z-10 bg-[#060912]" />
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-[-16%] h-[640px] w-[1000px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.12),transparent_65%)]" />
-        <div className="absolute -right-40 top-1/3 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.09),transparent_65%)]" />
-      </div>
+      <AmbientBackdrop theme={T} />
 
       <div className="mx-auto max-w-6xl px-6 pb-24 pt-28">
         <ScrollReveal>
           <div className="mx-auto mb-10 max-w-2xl text-center">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3.5 py-1.5">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-lime-400/25 bg-lime-500/10 px-3.5 py-1.5">
               <PulseDot ok={reachable} />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-200">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-lime-200">
                 {loading ? 'Checking…' : reachable ? 'All systems reachable' : 'Backend unreachable'}
               </span>
             </div>
@@ -170,9 +176,9 @@ export default function Status() {
 
         {detector && (
           <ScrollReveal delay={0.1}>
-            <GlassCard className="mb-6 p-5" accent="from-cyan-400 to-violet-500">
+            <GlassCard className="mb-6 p-5" accent="from-lime-400 to-violet-500">
               <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-gray-100">
-                <Activity className="h-4 w-4 text-cyan-300" />
+                <Activity className="h-4 w-4 text-lime-300" />
                 Detection stack
               </h2>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -247,14 +253,14 @@ export default function Status() {
                     <div className={`absolute inset-y-0 left-0 w-0.5 bg-gradient-to-b ${e.accent}`} />
                     <div className="flex items-center gap-2 pl-2">
                       <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-bold text-gray-300">{e.method}</span>
-                      <span className="font-mono text-[12px] text-cyan-300">{e.path}</span>
+                      <span className="font-mono text-[12px] text-lime-300">{e.path}</span>
                     </div>
                     <p className="mt-1 pl-2 text-[11px] text-gray-500">{e.desc}</p>
                   </motion.div>
                 ))}
               </div>
               <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener noreferrer"
-                className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-cyan-300 hover:text-cyan-200">
+                className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-lime-300 hover:text-lime-200">
                 Full API reference in Swagger →
               </a>
             </GlassCard>

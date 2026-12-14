@@ -9,6 +9,7 @@ import Status from './pages/Status'
 import VisionInsights from './pages/VisionInsights'
 import PathMemory from './pages/PathMemory'
 import CivicConnect from './pages/CivicConnect'
+import NotFound from './pages/NotFound'
 
 export default function App() {
   return (
@@ -78,6 +79,18 @@ export default function App() {
               element={
                 <PageTransition>
                   <CivicConnect />
+                </PageTransition>
+              }
+            />
+
+            {/* Catch-all. Without this an unknown URL rendered the navbar and
+                footer with an empty band between them, which reads as a broken
+                build rather than a wrong address. */}
+            <Route
+              path="*"
+              element={
+                <PageTransition>
+                  <NotFound />
                 </PageTransition>
               }
             />

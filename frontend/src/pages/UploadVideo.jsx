@@ -5,6 +5,9 @@ import {
   FileCheck2, Sparkles, History, X,
 } from 'lucide-react'
 import ScrollReveal from '../components/ScrollReveal'
+import AmbientBackdrop from '../components/AmbientBackdrop'
+import AccentLine, { SectionRule } from '../components/ScanLine'
+import { PAGE_THEME } from '../theme/pageTheme'
 
 /**
  * Upload Video.
@@ -21,7 +24,7 @@ import ScrollReveal from '../components/ScrollReveal'
  */
 
 const STEPS = [
-  { icon: FileVideo, step: 'Upload', title: 'Choose a clip', body: 'Any video of a walking path or road — the backend accepts standard formats directly.', accent: 'from-cyan-400 to-blue-500' },
+  { icon: FileVideo, step: 'Upload', title: 'Choose a clip', body: 'Any video of a walking path or road — the backend accepts standard formats directly.', accent: 'from-rose-400 to-orange-500' },
   { icon: Cpu, step: 'Process', title: 'Frame-by-frame detection', body: 'Both models run on the clip: the fine-tuned pothole detector and the general obstacle model, tracked for stability.', accent: 'from-violet-400 to-fuchsia-500' },
   { icon: Volume2, step: 'Alert', title: 'Voice guidance', body: 'Hazard announcements are synthesised the same way as the live pipeline, keyed to what was actually found.', accent: 'from-emerald-400 to-teal-500' },
   { icon: FileCheck2, step: 'Result', title: 'Annotated output', body: 'The processed clip comes back with detections drawn on it, playable right on this page.', accent: 'from-amber-400 to-orange-500' },
@@ -39,6 +42,8 @@ function loadVideoSessions() {
   }
 }
 
+const T = PAGE_THEME.upload
+
 export default function UploadVideo() {
   const [selectedFile, setSelectedFile] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -46,6 +51,10 @@ export default function UploadVideo() {
   const [status, setStatus] = useState('')
   const [fileName, setFileName] = useState('')
   const [outputVideoUrl, setOutputVideoUrl] = useState('')
+  // Reported by the backend so the page can say something useful if the
+  // host had no browser-playable codec, instead of showing a black frame.
+  const [outputPlayable, setOutputPlayable] = useState(true)
+  const [outputCodec, setOutputCodec] = useState(null)
   const [framesProcessed, setFramesProcessed] = useState(0)
   const [dragOver, setDragOver] = useState(false)
   const [recentUploads, setRecentUploads] = useState([])
@@ -127,8 +136,15 @@ export default function UploadVideo() {
       setStatus(serverMessage.toLowerCase().includes('no pothole') ? 'success' : 'error')
       setFramesProcessed(frames)
 
+      // Use the path the server actually wrote. The file extension depends on
+      // which codec worked on the host machine, so hardcoding "output.mp4"
+      // silently pointed at a stale file whenever the server chose otherwise.
+      // The cache-buster stays: the name is reused between runs.
       if (outputPath) {
-        setOutputVideoUrl(`${API_BASE_URL}/output/output.mp4?t=${Date.now()}`)
+        const rel = String(data?.output_url || `/${outputPath}`).replace(/^\/+/, '')
+        setOutputVideoUrl(`${API_BASE_URL}/${rel}?t=${Date.now()}`)
+        setOutputPlayable(data?.browser_playable !== false)
+        setOutputCodec(data?.output_codec || null)
       }
 
       try {
@@ -170,24 +186,14 @@ export default function UploadVideo() {
 
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <div className="absolute inset-0 -z-10 bg-[#060912]" />
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-[-16%] h-[640px] w-[1000px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.13),transparent_65%)]" />
-        <div className="absolute -left-40 top-1/3 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.10),transparent_65%)]" />
-        <div
-          className="absolute inset-0 opacity-[0.3]
-                     [background-image:linear-gradient(to_right,rgba(255,255,255,0.026)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.026)_1px,transparent_1px)]
-                     [background-size:64px_64px]
-                     [mask-image:radial-gradient(ellipse_at_50%_0%,black,transparent_72%)]"
-        />
-      </div>
+      <AmbientBackdrop theme={T} />
 
       <div className="mx-auto max-w-5xl px-6 pb-24 pt-28">
         <ScrollReveal>
           <div className="mx-auto mb-12 max-w-2xl text-center">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3.5 py-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-200">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-rose-400/25 bg-rose-500/10 px-3.5 py-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-rose-300" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-rose-200">
                 Offline analysis
               </span>
             </div>
@@ -211,8 +217,8 @@ export default function UploadVideo() {
                 onDragLeave={() => setDragOver(false)}
                 onDrop={handleDrop}
                 className={`group relative block cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed p-10 text-center transition-all duration-300 ${
-                  dragOver ? 'scale-[1.01] border-cyan-400/70 bg-cyan-500/10'
-                  : 'border-white/15 hover:border-cyan-400/40 hover:bg-white/[0.03]'
+                  dragOver ? 'scale-[1.01] border-rose-400/70 bg-rose-500/10'
+                  : 'border-white/15 hover:border-rose-400/40 hover:bg-white/[0.03]'
                 } ${loading ? 'pointer-events-none opacity-60' : ''}`}
               >
                 <input
@@ -226,7 +232,7 @@ export default function UploadVideo() {
                 <motion.div
                   animate={dragOver ? { scale: 1.1, y: -4 } : { scale: 1, y: 0 }}
                   transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-                  className="mx-auto mb-4 inline-flex rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 p-4 shadow-lg shadow-cyan-500/20"
+                  className="mx-auto mb-4 inline-flex rounded-2xl bg-gradient-to-br from-rose-400 to-orange-500 p-4 shadow-lg shadow-rose-500/20"
                 >
                   <Upload className="h-8 w-8 text-white" />
                 </motion.div>
@@ -243,7 +249,7 @@ export default function UploadVideo() {
                     className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <FileVideo className="h-5 w-5 shrink-0 text-cyan-400" />
+                      <FileVideo className="h-5 w-5 shrink-0 text-rose-400" />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-gray-200">{fileName}</p>
                         {selectedFile && (
@@ -266,19 +272,19 @@ export default function UploadVideo() {
                     initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                     className={`mt-4 flex items-start gap-3 rounded-xl border-l-4 p-4 ${
                       status === 'success' ? 'border-emerald-500/60 bg-emerald-500/10'
-                      : loading ? 'border-cyan-500/60 bg-cyan-500/10'
+                      : loading ? 'border-rose-500/60 bg-rose-500/10'
                       : 'border-rose-500/60 bg-rose-500/10'
                     }`}
                   >
                     {status === 'success' ? <CheckCircle size={20} className="mt-0.5 shrink-0 text-emerald-400" />
-                      : loading ? <div className="mt-0.5 h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-cyan-400 border-t-transparent" />
+                      : loading ? <div className="mt-0.5 h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-rose-400 border-t-transparent" />
                       : <AlertCircle size={20} className="mt-0.5 shrink-0 text-rose-400" />}
                     <div className="flex-1">
                       <p className="text-sm text-gray-200">{message}</p>
                       {loading && (
-                        <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-cyan-900/40">
+                        <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-rose-900/40">
                           <motion.div
-                            className="h-full w-1/3 rounded-full bg-gradient-to-r from-cyan-400 to-blue-400"
+                            className="h-full w-1/3 rounded-full bg-gradient-to-r from-rose-400 to-orange-400"
                             animate={{ x: ['-100%', '250%'] }}
                             transition={{ repeat: Infinity, duration: 1.4, ease: 'easeInOut' }}
                           />
@@ -298,7 +304,7 @@ export default function UploadVideo() {
                 className={`group relative mt-5 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl px-6 py-3.5 font-semibold text-white transition-all duration-300 ${
                   !selectedFile || loading
                     ? 'cursor-not-allowed bg-white/[0.04] text-gray-600'
-                    : 'bg-gradient-to-r from-cyan-500 to-blue-600 shadow-lg shadow-cyan-500/20 hover:shadow-xl hover:shadow-cyan-500/30'
+                    : 'bg-gradient-to-r from-rose-500 to-orange-600 shadow-lg shadow-rose-500/20 hover:shadow-xl hover:shadow-rose-500/30'
                 }`}
               >
                 {!(!selectedFile || loading) && (
@@ -334,7 +340,15 @@ export default function UploadVideo() {
                 </h2>
                 <span className="text-[11px] text-gray-500">{framesProcessed} frames</span>
               </div>
-              <video src={outputVideoUrl} controls className="w-full bg-black" style={{ maxHeight: 480 }} />
+              <video src={outputVideoUrl} controls playsInline preload="metadata"
+                     className="w-full bg-black" style={{ maxHeight: 480 }} />
+              {!outputPlayable && (
+                <p className="mt-2 text-xs text-amber-300">
+                  The server produced this file with the {outputCodec || "fallback"} codec,
+                  which browsers cannot decode. The file is valid and downloadable, but it
+                  will not play here.
+                </p>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -364,7 +378,7 @@ export default function UploadVideo() {
         {/* How it works, matching Home's pipeline card language */}
         <ScrollReveal delay={0.15}>
           <div className="mt-16">
-            <p className="mb-3 text-center text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-400/80">
+            <p className="mb-3 text-center text-[11px] font-bold uppercase tracking-[0.18em] text-rose-400/80">
               How it works
             </p>
             <h2 className="mb-10 text-center text-3xl font-bold tracking-tight text-white">

@@ -47,6 +47,12 @@ export const fetchHazardDetail = (id, history = 50) =>
 /** Aggregate statistics, computed from the database on every call. */
 export const fetchMemoryStats = () => request('/api/memory/stats')
 
+/** Lifecycle feed: recent observations joined to their hazard record.
+ *  This is what makes the memory mechanism legible -- NEW vs MATCHED,
+ *  the status the record now holds, and whether it may be anticipated. */
+export const fetchMemoryEvents = (limit = 40) =>
+  request(`/api/memory/events?limit=${encodeURIComponent(limit)}`)
+
 /** The hazard taxonomy, so the UI does not hard-code type names. */
 export const fetchTaxonomy = () => request('/api/memory/taxonomy')
 
@@ -83,5 +89,15 @@ export const runMaintenance = (params) =>
 /** URL for the CSV/JSON export, used by Civic Connect and the export button. */
 export const exportUrl = (params) =>
   `${API_BASE_URL}/api/memory/export${qs(params)}`
+
+/**
+ * What recorded proof material exists on disk, plus the headline facts read
+ * out of the evidence file. Asked before offering a "watch the proof" control
+ * so the UI never links to a video that is not there.
+ */
+export const fetchProofInfo = () => request('/api/demo/proof')
+
+/** Absolute URL for a path the backend serves (e.g. the proof video). */
+export const mediaUrl = (path) => `${API_BASE_URL}${path}`
 
 export { API_BASE_URL }

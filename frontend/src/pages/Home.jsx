@@ -6,6 +6,9 @@ import {
   Activity, ArrowRight, ScanLine, Waves, Footprints, Sparkles,
 } from 'lucide-react'
 import ScrollReveal from '../components/ScrollReveal'
+import AmbientBackdrop from '../components/AmbientBackdrop'
+import AccentLine, { SectionRule } from '../components/ScanLine'
+import { PAGE_THEME } from '../theme/pageTheme'
 
 /**
  * Home / landing page.
@@ -199,25 +202,77 @@ function PipelineVisual() {
   )
 }
 
+const T = PAGE_THEME.home
+
+/**
+ * The left gutter of the hero.
+ *
+ * On a wide screen the hero is a centred max-w-7xl column, so everything to the
+ * left of the headline is flat background -- a dead band roughly 340px wide at
+ * 1920, and the first thing the eye lands on. Rather than padding the column out
+ * with more text, the gutter gets a deliberate edge treatment: a measured rail
+ * with a light travelling down it, tick marks, and the contribution set
+ * vertically as a running head. It fills the space with something that belongs
+ * to the page and says what the project is.
+ *
+ * Hidden below xl, where there is no gutter to fill.
+ */
+function HeroGutter() {
+  return (
+    <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[19%] xl:block" aria-hidden="true">
+      {/* measured rail */}
+      <div className="absolute left-[38%] top-[12%] h-[76%] w-px overflow-hidden bg-gradient-to-b from-transparent via-white/12 to-transparent">
+        <motion.div
+          className="absolute inset-x-0 h-24 bg-gradient-to-b from-transparent via-cyan-300 to-transparent"
+          animate={{ top: ['-12%', '104%'] }}
+          transition={{ duration: 7.5, repeat: Infinity, ease: 'linear' }}
+        />
+      </div>
+
+      {/* tick marks along the rail */}
+      {Array.from({ length: 13 }).map((_, i) => (
+        <motion.span
+          key={i}
+          className="absolute left-[38%] h-px bg-white/15"
+          style={{ top: `${13 + i * 6}%`, width: i % 4 === 0 ? 18 : 9 }}
+          animate={{ opacity: [0.25, 0.7, 0.25] }}
+          transition={{ duration: 4, repeat: Infinity, delay: i * 0.22, ease: 'easeInOut' }}
+        />
+      ))}
+
+      {/* running head, set vertically */}
+      <div className="absolute left-[38%] top-1/2 -translate-y-1/2 translate-x-6">
+        <p
+          className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.42em] text-white/25"
+          style={{ writingMode: 'vertical-rl' }}
+        >
+          Route-aware persistent hazard memory
+        </p>
+      </div>
+
+      {/* two slow motes */}
+      {[{ top: '24%', d: 13, dist: 120 }, { top: '68%', d: 17, dist: -90 }].map((m) => (
+        <motion.span
+          key={m.top}
+          className="absolute left-[38%] h-1.5 w-1.5 -translate-x-[3px] rounded-full bg-cyan-300 shadow-[0_0_12px_3px_rgba(34,211,238,0.55)]"
+          style={{ top: m.top }}
+          animate={{ y: [0, m.dist, 0], opacity: [0.2, 0.85, 0.2] }}
+          transition={{ duration: m.d, repeat: Infinity, ease: 'easeInOut' }}
+        />
+      ))}
+    </div>
+  )
+}
+
 export default function Home() {
   return (
     <div className="relative min-h-screen overflow-hidden">
       {/* ===== BACKGROUND ===== */}
-      <div className="absolute inset-0 -z-10 bg-[#060912]" />
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-[-18%] h-[720px] w-[1100px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.14),transparent_65%)]" />
-        <div className="absolute -left-40 top-1/3 h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgba(168,85,247,0.12),transparent_65%)]" />
-        <div className="absolute -right-32 top-1/2 h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.09),transparent_65%)]" />
-        <div
-          className="absolute inset-0 opacity-[0.35]
-                     [background-image:linear-gradient(to_right,rgba(255,255,255,0.028)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.028)_1px,transparent_1px)]
-                     [background-size:64px_64px]
-                     [mask-image:radial-gradient(ellipse_at_50%_0%,black,transparent_72%)]"
-        />
-      </div>
+      <AmbientBackdrop theme={T} variant="rich" />
 
       {/* ===== HERO ===== */}
       <section className="relative flex min-h-[86vh] items-center pt-24 pb-10">
+        <HeroGutter />
         <div className="mx-auto w-full max-w-7xl px-6">
           <div className="grid grid-cols-1 items-center gap-16 lg:grid-cols-[1.02fr_0.98fr]">
             <div>
@@ -239,10 +294,16 @@ export default function Home() {
                 </span>
               </h1>
 
-              <p className="mb-10 max-w-xl text-[1.05rem] leading-relaxed text-gray-400">
-                PathSense turns a phone camera into a walking companion — it recognises
-                what is ahead, says which way to move, and remembers the hazards on the
-                roads you walk so it can warn you next time.
+              <p className="mb-5 max-w-xl text-[1.05rem] leading-relaxed text-gray-400">
+                PathSense combines live visual hazard detection with{' '}
+                <span className="text-gray-200">route-aware persistent hazard memory</span>{' '}
+                for repeated pedestrian traversals. It recognises what is ahead, says
+                which way to move, and remembers road hazards confirmed across separate
+                visits so a warning can be prepared before the camera sees them again.
+              </p>
+              <p className="mb-10 max-w-xl text-[13px] leading-relaxed text-gray-500">
+                A research prototype. Evaluated by controlled indoor replay of recorded
+                road video — not a field study, and not a certified mobility aid.
               </p>
 
               <div className="mb-11 flex flex-wrap items-center gap-4">

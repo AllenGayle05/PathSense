@@ -7,7 +7,9 @@ export default function Footer() {
           <div>
             <h3 className="text-white font-bold text-lg mb-4">PathSense</h3>
             <p className="text-sm">
-              AI-powered assistive system helping visually impaired users navigate safely.
+              A research prototype: live visual hazard detection combined with
+              route-aware persistent hazard memory for repeated pedestrian
+              traversals. Not a certified mobility aid.
             </p>
           </div>
 
@@ -35,7 +37,7 @@ export default function Footer() {
         </div>
 
         <div className="border-t border-gray-700 pt-4 text-center text-sm">
-          <p>&copy; 2025 PathSense. Making paths safer for everyone.</p>
+          <p>&copy; 2025 PathSense. Research prototype — not a certified mobility aid.</p>
         </div>
       </div>
     </footer>

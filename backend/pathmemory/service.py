@@ -136,6 +136,9 @@ class PathMemoryService:
             "warning": None,
             "motion": session.motion_state(),
             "reason": None,
+            # Per-hazard lifecycle transitions for this frame. Empty on frames
+            # that wrote nothing, which is most of them.
+            "events": [],
         }
 
         if not session.has_fix:
@@ -247,11 +250,45 @@ class PathMemoryService:
         # folding it into memory would anchor every hazard to the frame of
         # whichever visit happened to see it first. Writing unaligned lets the
         # per-visit biases, which are zero-mean across visits, average out.
+        # Per-hazard lifecycle events. The aggregate counts below say how many
+        # records were touched; they cannot say WHICH hazard changed state, and
+        # the state transition is the thing this system is actually claiming.
+        # An event is emitted for every write so the UI can narrate the
+        # lifecycle and the offline analysis can count promotions per visit.
+        events = []
+
+        def _event(outcome, hazard_type, before, after, extra=None):
+            ev = {
+                "outcome": outcome,                       # NEW | MATCHED
+                "hazard_id": after.get("id") if after else None,
+                "hazard_type": hazard_type,
+                "persistence": ("recurrent"
+                                if taxonomy.is_recurrent(hazard_type)
+                                else "static"),
+                "status_before": (before or {}).get("status"),
+                "status_after": (after or {}).get("status"),
+                "visits": (after or {}).get("visits"),
+                "new_visit": (after or {}).get("new_visit"),
+                "log_odds": (after or {}).get("log_odds"),
+                # A promotion is the moment a hazard stops being a guess. It is
+                # reported explicitly because it is the event the paper counts.
+                "promoted": ((before or {}).get("status") != "active"
+                             and (after or {}).get("status") == "active"),
+                "anticipatable": (not taxonomy.is_recurrent(hazard_type)
+                                  and (after or {}).get("status") == "active"),
+            }
+            if extra:
+                ev.update(extra)
+            events.append(ev)
+
         for obs_i, cand_j, score, d2 in matches:
             obs = observations[obs_i]
             hazard = candidates[cand_j]
-            self.store.apply_positive(hazard, obs, assoc_score=score,
-                                      assoc_d2=d2, now=now)
+            before = dict(hazard)
+            res = self.store.apply_positive(hazard, obs, assoc_score=score,
+                                            assoc_d2=d2, now=now)
+            _event("MATCHED", obs["hazard_type"], before, res,
+                   {"assoc_score": round(float(score), 4) if score is not None else None})
             matched += 1
             written += 1
 
@@ -263,11 +300,27 @@ class PathMemoryService:
                 # type nearby that this should simply reinforce.
                 existing = self._nearest_recurrent(candidates, obs)
                 if existing is not None:
-                    self.store.apply_positive(existing, obs, now=now)
+                    before = dict(existing)
+                    res = self.store.apply_positive(existing, obs, now=now)
+                    _event("MATCHED", obs["hazard_type"], before, res)
                     matched += 1
                     written += 1
                     continue
-            self.store.create_hazard(obs, now=now)
+            # create_hazard returns the id; three other call sites depend on
+            # that, so the status is derived here rather than changing it.
+            # A brand-new record has one visit by construction, so classify()
+            # is what decides the label - not a hardcoded string that would
+            # silently go stale if CONFIRM_VISITS ever changed.
+            hid = self.store.create_hazard(obs, now=now)
+            # Mirrors HazardStore.create_hazard exactly, including its 0.5
+            # quality default -- obs.get("quality") can be None, and passing
+            # that into initial_log_odds raises.
+            _lo = evidence.initial_log_odds(obs.get("confidence"),
+                                            obs.get("quality", 0.5) or 0.5)
+            _event("NEW", obs["hazard_type"], None,
+                   {"id": hid, "visits": 1, "new_visit": True,
+                    "log_odds": round(float(_lo), 4),
+                    "status": evidence.classify(_lo, 1, 0.0)})
             created += 1
             written += 1
 
@@ -278,7 +331,8 @@ class PathMemoryService:
 
         return {"observations_written": written,
                 "hazards_created": created,
-                "hazards_matched": matched}
+                "hazards_matched": matched,
+                "events": events}
 
     @staticmethod
     def _nearest_recurrent(candidates, obs):

@@ -1,3 +1,4 @@
+import json
 import os
 import queue
 import threading
@@ -22,6 +23,8 @@ try:
     from .utils import guidance as guidance_engine
     from .utils.detector import POTHOLE_CONF, MAX_VIDEO_IMGSZ
     from .utils.detector import LIVE_POTHOLE_ASPECT_CROP
+    from .utils import traversal_log
+    from .utils import browser_video
     from .pathmemory import PathMemoryService
     from .pathmemory.api import build_router as build_memory_router
     from .pathmemory import taxonomy as hazard_taxonomy
@@ -35,6 +38,8 @@ except ImportError:
     from utils import guidance as guidance_engine
     from utils.detector import POTHOLE_CONF, MAX_VIDEO_IMGSZ
     from utils.detector import LIVE_POTHOLE_ASPECT_CROP
+    from utils import traversal_log
+    from utils import browser_video
     from pathmemory import PathMemoryService
     from pathmemory.api import build_router as build_memory_router
     from pathmemory import taxonomy as hazard_taxonomy
@@ -105,6 +110,15 @@ if os.path.exists(ASSETS_DIR):
 app.mount("/outputs", StaticFiles(directory=OUTPUTS_DIR), name="outputs")
 app.mount("/output", StaticFiles(directory=OUTPUT_DIR), name="output")
 app.mount("/audio", StaticFiles(directory=AUDIO_DIR), name="audio")
+
+# The recorded Path Memory proof, so the UI can play it in a normal <video>
+# element. StaticFiles is used rather than FileResponse because it answers
+# range requests, without which the player cannot seek. Only the curated
+# `public` folder is exposed -- never the raw evidence directory, which holds
+# database copies and transcripts.
+DEMO_PUBLIC_DIR = os.path.join(os.path.dirname(BASE_DIR), "research", "demo", "public")
+os.makedirs(DEMO_PUBLIC_DIR, exist_ok=True)
+app.mount("/demo", StaticFiles(directory=DEMO_PUBLIC_DIR), name="demo")
 
 
 @app.get("/")
@@ -406,7 +420,10 @@ async def detect_video(video: UploadFile = File(...),
     cap = None
     out = None
     input_path = None
-    output_path = os.path.join(OUTPUT_DIR, "output.mp4")
+    # Extension is decided by the codec that actually works on this machine,
+    # so the base name carries no extension until the writer is opened.
+    output_base = os.path.join(OUTPUT_DIR, "output")
+    output_path = output_base + ".mp4"
 
     try:
         print("Video received")
@@ -444,8 +461,21 @@ async def detect_video(video: UploadFile = File(...),
         if fps <= 0:
             fps = 20.0
 
-        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-        out = cv2.VideoWriter(output_path, fourcc, 15.0, (width, height))
+        # Two bugs lived in these two lines.
+        #
+        # CODEC: "mp4v" resolves to MPEG-4 Part 2 (fourcc FMP4) on this build.
+        # OpenCV and VLC play it; no browser does, so the <video> element showed
+        # the right duration over a black frame. browser_video probes for a
+        # codec that genuinely encodes and is browser-decodable.
+        #
+        # FRAME RATE: the source fps was read into `fps` above and then thrown
+        # away in favour of a hardcoded 15.0, so a 25 fps clip was written as
+        # 15 fps and played 1.67x too slow.
+        out, output_path, out_fourcc, out_playable = browser_video.open_writer(
+            output_base, fps, (width, height))
+        if not out.isOpened():
+            return JSONResponse(status_code=500, content={
+                "error": "could not open a video writer for the annotated output"})
 
         total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
 
@@ -604,7 +634,12 @@ async def detect_video(video: UploadFile = File(...),
 
         return {
             "message": message,
-            "output_video": "output/output.mp4",
+            # The real, served path. The extension depends on the codec that
+            # worked, so the client must use this value rather than assume .mp4.
+            "output_video": "output/" + os.path.basename(output_path),
+            "output_url": "/output/" + os.path.basename(output_path),
+            "output_codec": out_fourcc,
+            "browser_playable": out_playable,
             "frames_processed": frame_count,
             # Additive diagnostics; existing callers ignore unknown keys.
             "frames_inferred": inferred,
@@ -653,6 +688,84 @@ async def earcon(command: str):
     if not os.path.exists(path):
         write_tone_wav(name, path)
     return FileResponse(path, media_type="audio/wav")
+
+
+@app.get("/api/demo/proof")
+def demo_proof():
+    """What recorded proof material is on disk, and its headline facts.
+
+    The UI asks this before offering a "watch the proof" control, so the button
+    is never shown for a file that is not there. Every value returned is read
+    from the evidence file produced by the real run -- nothing here is typed in.
+    """
+    demo_dir = os.path.join(os.path.dirname(BASE_DIR), "research", "demo")
+    out = {"available": False, "narrated": False}
+    for name, key in (("pathmemory_proof_demo_voiceover.mp4", "narrated"),
+                      ("pathmemory_proof_demo.mp4", "silent")):
+        p = os.path.join(DEMO_PUBLIC_DIR, name)
+        if os.path.exists(p):
+            out[key + "_url"] = "/demo/" + name
+            out[key + "_bytes"] = os.path.getsize(p)
+            out["available"] = True
+            if key == "narrated":
+                out["narrated"] = True
+
+    man = os.path.join(demo_dir, "artifacts", "voiceover_chapters.json")
+    if os.path.exists(man):
+        try:
+            with open(man, "r", encoding="utf-8") as fh:
+                m = json.load(fh)
+            out["duration_s"] = m.get("duration_s")
+            out["chapters"] = [c.get("label") for c in m.get("chapters", [])]
+        except Exception:
+            pass
+
+    ev = os.path.join(demo_dir, "pathmemory_proof_evidence.json")
+    if os.path.exists(ev):
+        try:
+            with open(ev, "r", encoding="utf-8") as fh:
+                e = json.load(fh)
+            x = e.get("exemplar_hazard", {})
+            c = e.get("frozen_constants_reported_by_running_system", {})
+            out["evidence"] = {
+                "hazard_id": x.get("hazard_id"),
+                "gap_seconds": x.get("gap_seconds"),
+                "revisit_gap_s": c.get("revisit_gap_s"),
+                "confirm_visits": c.get("confirm_visits"),
+                "visits": x.get("visits"),
+                "status": x.get("status"),
+                "confidence_pct": x.get("confidence_pct"),
+                "source": x.get("source"),
+                "first_observation": x.get("first_observation"),
+                "second_visit_first_observation": x.get("second_visit_first_observation"),
+            }
+            out["is_field_validation"] = e.get("is_field_validation", False)
+        except Exception:
+            pass
+    return out
+
+
+@app.post("/api/ground-truth")
+async def add_ground_truth(
+    lat: float = Form(...),
+    lon: float = Form(...),
+    hazard_type: str = Form("pothole"),
+    accuracy_m: float = Form(None),
+    note: str = Form(None),
+):
+    """Record one surveyed hazard position during the ground-truth walk.
+
+    The operator stands at a real pothole and posts their current fix. This is
+    the reference the traversal analysis scores coverage against; it is entered
+    by hand precisely so it is independent of the detector.
+    """
+    try:
+        survey = traversal_log.add_ground_truth(lat, lon, hazard_type,
+                                                accuracy_m, note)
+        return {"ok": True, "count": len(survey["hazards"]),
+                "file": str(traversal_log.ground_truth_path())}
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"ok": False, "error": str(e)})
 
 
 @app.get("/speech-budget")
@@ -907,6 +1020,9 @@ async def detect_frame(
         # Everything above this line runs whether or not memory is enabled, so
         # detection and guidance are unaffected by the state of the database,
         # the GPS, or the network. Memory is strictly additive.
+        # Bound before the memory branch: the traversal logger reads it on
+        # every frame, including frames where memory is switched off.
+        gps = None
         memory_on = str(memory or "").strip().lower() in ("1", "true", "yes", "on")
         if memory_on and path_memory is not None and session_id:
             try:
@@ -970,6 +1086,12 @@ async def detect_frame(
                 print(f"[PATHMEMORY] observe failed: {mem_error}")
                 response["path_memory"] = {"error": str(mem_error),
                                            "memory_active": False}
+
+        # Raw evidence for the repeated-traversal experiment. Opt-in via
+        # PATHSENSE_TRAVERSAL_LOG=1; a no-op otherwise, and it can never raise.
+        traversal_log.record(session_id, response, gps=gps,
+                             source=str(memory_source or "live"),
+                             detections=response.get("detections"))
 
         return response
 

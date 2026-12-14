@@ -292,23 +292,44 @@ def main():
     print("\nR3. guidance zones are relative to the camera centre")
     # Position must decide the instruction. Deciding it by corridor overlap
     # made a large object at the frame edge read as "centre, stop".
-    for pos, want_cmd, want_words in (
-            ("left", "move right", ("on the left", "move right")),
-            ("center", "pothole ahead", ("ahead", "stop")),
-            ("right", "move left", ("on the right", "move left"))):
-        img = place(A["empty"], A["road"], "left" if pos == "left" else pos,
-                    height=300) if False else None
-        # Place the road patch itself so the detected object is a real pothole.
+    # The placement is calibrated rather than assumed. Pasting the road patch at
+    # the centre of the frame does NOT put a *pothole* at the centre: the patch
+    # is a photograph and the pothole inside it sits wherever it was in the
+    # source image (measured at 44.3% of frame width, genuinely left of centre).
+    # An earlier version asserted "pothole ahead" for that placement and failed,
+    # but the system was right and the test was wrong. For the centre case we
+    # therefore locate the pothole first, then re-place the patch shifted by the
+    # measured error so the hazard really does straddle the centre line, which
+    # is the condition the zone rule is specified on.
+    def place_patch(px):
         bgc = A["empty"].copy()
         hh, ww = bgc.shape[:2]
         pw = int(ww * 0.32)
         ph = int(pw * A["road"].shape[0] / A["road"].shape[1])
         patch = cv2.resize(A["road"], (pw, ph))
         py = hh - ph - 8
+        px = max(0, min(ww - pw, int(px)))
+        bgc[py:py + ph, px:px + pw] = patch
+        return bgc
+
+    hh, ww = A["empty"].shape[:2]
+    pw = int(ww * 0.32)
+    for pos, want_cmd, want_words in (
+            ("left", "move right", ("on the left", "move right")),
+            ("center", "pothole ahead", ("ahead", "stop")),
+            ("right", "move left", ("on the right", "move left"))):
         px = {"left": int(ww * 0.03), "center": (ww - pw) // 2,
               "right": ww - pw - int(ww * 0.03)}[pos]
-        bgc[py:py + ph, px:px + pw] = patch
-        r = post(base, bgc, "mR3%s%s" % (pos, tag), frames=5)
+        r = post(base, place_patch(px), "mR3%s%s" % (pos, tag), frames=5)
+
+        if pos == "center":
+            found = pothole_boxes(r)
+            if found:
+                x1, _y1, x2, _y2 = found[0]["box"]
+                shift = int(ww / 2.0 - (x1 + x2) / 2.0)
+                r = post(base, place_patch(px + shift),
+                         "mR3centercal%s" % tag, frames=5)
+
         spoken = say(r).lower()
         R.check("R3", "pothole %s -> %r" % (pos, want_cmd),
                 r["guidance"] == want_cmd, "got %r (%r)" % (r["guidance"], say(r)))

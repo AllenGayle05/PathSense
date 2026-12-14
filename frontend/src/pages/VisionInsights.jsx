@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   PieChart, Zap, Frame, BarChart3, Clock, ShieldCheck, Timer, Gauge,
-  TrendingUp, History,
+  TrendingUp, History, AlertTriangle, Layers, Radar, Sparkles,
 } from 'lucide-react'
 import {
   ResponsiveContainer, LineChart, Line, Area, AreaChart, XAxis, YAxis,
   CartesianGrid, Tooltip, PieChart as RePieChart, Pie, Cell, Legend,
 } from 'recharts'
 import ScrollReveal from '../components/ScrollReveal'
+import AmbientBackdrop from '../components/AmbientBackdrop'
+import AccentLine, { SectionRule } from '../components/ScanLine'
+import { PAGE_THEME } from '../theme/pageTheme'
 
 /**
  * Vision Insights: what actually happened in this browser's sessions.
@@ -56,8 +59,182 @@ function formatDuration(seconds) {
 function GlassCard({ children, className = '', accent }) {
   return (
     <div className={`relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] ${className}`}>
-      {accent && <div className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${accent} opacity-60`} />}
+      {accent && (
+        <>
+          <div className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${accent} opacity-50`} />
+          <AccentLine tone={T.line} duration={3.4} />
+        </>
+      )}
       {children}
+    </div>
+  )
+}
+
+const T = PAGE_THEME.insights
+
+function useCountUp(target, durationMs = 900) {
+  const [value, setValue] = useState(0)
+  const raf = useRef(null)
+  useEffect(() => {
+    const n = Number(target) || 0
+    const t0 = performance.now()
+    cancelAnimationFrame(raf.current)
+    const tick = (now) => {
+      const p = Math.min(1, (now - t0) / durationMs)
+      const eased = 1 - (1 - p) * (1 - p)
+      setValue(Math.round(n * eased))
+      if (p < 1) raf.current = requestAnimationFrame(tick)
+    }
+    raf.current = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf.current)
+  }, [target, durationMs])
+  return value
+}
+
+/**
+ * A headline stat.
+ *
+ * The previous version was a flat box with a label and a number. These read as
+ * instrument panels instead: the value counts up on mount, a gradient tile
+ * carries the icon, a bar underneath shows the value against whatever bounds it
+ * (potholes against frames, rate against 100%), and the accent line sweeps the
+ * top edge. Every figure is the real session value -- the animation is only how
+ * it arrives on screen.
+ */
+function StatTile({ card, index }) {
+  const Icon = card.icon
+  const counted = useCountUp(card.numeric ?? 0, 900 + index * 90)
+  const display = card.numeric != null
+    ? `${counted.toLocaleString()}${card.suffix || ''}`
+    : card.value
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, delay: index * 0.06 }}
+      className="group relative min-h-[152px] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 transition duration-300 hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.05]"
+    >
+      <AccentLine tone="via-white/45" duration={3.2 + index * 0.4} />
+      <div
+        className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100"
+        style={{ background: `radial-gradient(circle, rgba(${card.glow},0.35), transparent 70%)` }}
+      />
+      <div className="relative flex items-start justify-between gap-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.13em] text-gray-500">{card.label}</p>
+        <div
+          className={`shrink-0 rounded-xl bg-gradient-to-br ${card.color} p-2.5 transition-transform duration-300 group-hover:scale-110`}
+          style={{ boxShadow: `0 8px 24px -8px rgba(${card.glow},0.85)` }}
+        >
+          <Icon className="h-[18px] w-[18px] text-white" />
+        </div>
+      </div>
+      <p className={`relative mt-4 bg-gradient-to-r ${card.color} bg-clip-text text-[2.4rem] font-bold leading-none tracking-tight text-transparent`}>
+        {display}
+      </p>
+      <p className="relative mt-1.5 truncate text-[11px] text-gray-500">{card.foot}</p>
+      <div className="relative mt-3 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+        <motion.div
+          className={`h-full rounded-full bg-gradient-to-r ${card.color}`}
+          initial={{ width: 0 }}
+          animate={{ width: `${Math.max(3, (card.fill ?? 0) * 100)}%` }}
+          transition={{ duration: 1, delay: 0.25 + index * 0.06, ease: 'easeOut' }}
+        />
+      </div>
+    </motion.div>
+  )
+}
+
+/**
+ * The session verdict, as a ring rather than a word that overflows its box.
+ *
+ * The honest labels ("FEW DETECTIONS" and friends) are much longer than the
+ * "SAFE"/"UNSAFE" they replaced, and at the old 3xl type they ran straight out
+ * of the card -- that is the misalignment visible on screen. The percentage is
+ * now the hero and the label sits beside it at a size that fits.
+ */
+function VerdictTile({ status, rate }) {
+  const R = 26
+  const C = 2 * Math.PI * R
+  const counted = useCountUp(rate, 1100)
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, delay: 0.28 }}
+      className={`relative min-h-[152px] overflow-hidden rounded-2xl border ${status.borderClass} bg-white/[0.025] p-5`}
+    >
+      <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${status.glowClass}`} />
+      <AccentLine tone="via-white/50" duration={4} />
+      <div className="relative flex items-start justify-between gap-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.13em] text-gray-400">Session verdict</p>
+        <ShieldCheck className={`h-[18px] w-[18px] ${status.badgeClass}`} />
+      </div>
+
+      <div className="relative mt-3 flex items-center gap-3">
+        <div className="relative h-[62px] w-[62px] shrink-0">
+          <svg viewBox="0 0 62 62" className="h-full w-full -rotate-90">
+            <circle cx="31" cy="31" r={R} fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="6" />
+            <motion.circle
+              cx="31" cy="31" r={R} fill="none" strokeWidth="6" strokeLinecap="round"
+              className={status.badgeClass} stroke="currentColor"
+              strokeDasharray={C}
+              initial={{ strokeDashoffset: C }}
+              animate={{ strokeDashoffset: C - (Math.min(100, rate) / 100) * C }}
+              transition={{ duration: 1.1, ease: 'easeOut' }}
+            />
+          </svg>
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className={`text-[13px] font-bold ${status.badgeClass}`}>{counted}%</span>
+          </div>
+        </div>
+        <p className={`min-w-0 text-[13px] font-bold uppercase leading-[1.15] tracking-[0.04em] ${status.badgeClass}`}>
+          {status.label}
+        </p>
+      </div>
+
+      <p className="relative mt-2.5 text-[11px] leading-snug text-gray-500">
+        of frames carried a pothole detection
+      </p>
+    </motion.div>
+  )
+}
+
+/**
+ * The session's plain-English read-out.
+ *
+ * This used to be a sentence in a grey box that looked like a caption and got
+ * skipped. It is the one line on the page that says what the numbers mean, so
+ * it now carries the session's own accent colour, an icon, the rate as a chip,
+ * and the sweeping accent line -- and it states the caveat inline, because the
+ * sentence is a detector measurement rather than a verdict about the road.
+ */
+function InsightBanner({ status, rate, message }) {
+  return (
+    <div className={`relative overflow-hidden rounded-2xl border ${status.borderClass} bg-white/[0.03] p-6 sm:p-7`}>
+      <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${status.glowClass}`} />
+      <AccentLine tone="via-white/50" duration={3.6} />
+      <div className="relative flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+        <div className={`shrink-0 rounded-2xl border ${status.borderClass} bg-white/[0.05] p-3`}>
+          <Sparkles className={`h-6 w-6 ${status.badgeClass}`} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <span className={`rounded-full border ${status.borderClass} px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] ${status.badgeClass}`}>
+              {status.label}
+            </span>
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] text-gray-400">
+              detection rate {rate}%
+            </span>
+          </div>
+          <p className="text-[17px] font-semibold leading-snug text-gray-100 sm:text-lg">
+            {message}
+          </p>
+          <p className="mt-1.5 text-[11.5px] leading-relaxed text-gray-500">
+            A count of frames the detector fired on — not a statement about how safe
+            the road is. The detector&rsquo;s recall on unseen roads is a known limitation.
+          </p>
+        </div>
+      </div>
     </div>
   )
 }
@@ -80,17 +257,21 @@ export default function VisionInsights() {
   const avgTimePerDetection = potholes > 0 ? (duration / potholes).toFixed(1) : '0.0'
   const efficiencyScore = Math.max(0, Math.min(100, 100 - detectionRatePercent))
 
+  // This band describes how often the detector fired in this session. It is
+  // NOT a safety verdict: a low rate can equally mean the detector missed
+  // hazards, and its recall on unseen roads is weak. The labels therefore
+  // describe the measurement, not the road.
   const getRoadStatus = (rate) => {
-    if (rate < 10) return { label: 'SAFE', badgeClass: 'text-emerald-300', glowClass: 'from-emerald-500/25 via-emerald-400/10 to-transparent', borderClass: 'border-emerald-500/40' }
-    if (rate <= 30) return { label: 'MODERATE', badgeClass: 'text-yellow-300', glowClass: 'from-yellow-500/25 via-amber-400/10 to-transparent', borderClass: 'border-yellow-500/40' }
-    return { label: 'UNSAFE', badgeClass: 'text-red-300', glowClass: 'from-red-500/25 via-rose-400/10 to-transparent', borderClass: 'border-red-500/40' }
+    if (rate < 10) return { label: 'FEW DETECTIONS', badgeClass: 'text-emerald-300', glowClass: 'from-emerald-500/25 via-emerald-400/10 to-transparent', borderClass: 'border-emerald-500/40' }
+    if (rate <= 30) return { label: 'SOME DETECTIONS', badgeClass: 'text-yellow-300', glowClass: 'from-yellow-500/25 via-amber-400/10 to-transparent', borderClass: 'border-yellow-500/40' }
+    return { label: 'FREQUENT DETECTIONS', badgeClass: 'text-red-300', glowClass: 'from-red-500/25 via-rose-400/10 to-transparent', borderClass: 'border-red-500/40' }
   }
   const roadStatus = getRoadStatus(detectionRatePercent)
 
   const getInsightMessage = (rate) => {
-    if (rate < 10) return 'Safe walking conditions detected.'
-    if (rate <= 30) return 'Moderate pothole presence. Proceed with caution.'
-    return 'High risk path detected. Immediate caution required.'
+    if (rate < 10) return 'Potholes were detected in few frames of this session. This is a detector measurement, not a verdict that the road is safe.'
+    if (rate <= 30) return 'Potholes were detected in a moderate share of frames in this session.'
+    return 'Potholes were detected in most frames of this session.'
   }
 
   const formatLastUpdated = (value) => {
@@ -133,19 +314,37 @@ export default function VisionInsights() {
   ]
 
   const cards = [
-    { label: 'Potholes Detected', value: potholes, icon: Zap, color: 'from-blue-500 to-cyan-400' },
-    { label: 'Frames Processed', value: frames, icon: Frame, color: 'from-purple-500 to-pink-400' },
-    { label: 'Detection Rate', value: `${detectionRatePercent}%`, icon: BarChart3, color: 'from-green-500 to-emerald-400' },
-    { label: 'Session Duration', value: formatDuration(duration), icon: Clock, color: 'from-orange-500 to-red-400' },
+    {
+      label: 'Potholes Detected', value: potholes, numeric: potholes,
+      icon: AlertTriangle, color: 'from-rose-500 to-orange-400',
+      glow: '244,63,94', foot: `in ${frames.toLocaleString()} frames`,
+      fill: frames > 0 ? Math.min(1, potholes / frames) : 0,
+    },
+    {
+      label: 'Frames Processed', value: frames, numeric: frames,
+      icon: Layers, color: 'from-sky-500 to-cyan-300',
+      glow: '56,189,248',
+      foot: modeLabel === 'Video' ? 'from the uploaded clip' : 'from the live camera',
+      fill: 1,
+    },
+    {
+      label: 'Detection Rate', value: `${detectionRatePercent}%`,
+      numeric: detectionRatePercent, suffix: '%',
+      icon: Radar, color: 'from-violet-500 to-fuchsia-400',
+      glow: '168,85,247', foot: 'frames containing a pothole',
+      fill: Math.min(1, detectionRatePercent / 100),
+    },
+    {
+      label: 'Session Duration', value: formatDuration(duration),
+      icon: Timer, color: 'from-amber-400 to-orange-500',
+      glow: '251,191,36', foot: `${avgTimePerDetection}s per detection`,
+      fill: Math.min(1, duration / 120),
+    },
   ]
 
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <div className="absolute inset-0 -z-10 bg-[#060912]" />
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-[-16%] h-[640px] w-[1000px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(168,85,247,0.12),transparent_65%)]" />
-        <div className="absolute -right-40 top-1/3 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.10),transparent_65%)]" />
-      </div>
+      <AmbientBackdrop theme={T} />
 
       <div className="mx-auto max-w-6xl px-6 pb-24 pt-28">
         <ScrollReveal>
@@ -157,7 +356,12 @@ export default function VisionInsights() {
               </span>
             </div>
             <h1 className="mb-4 text-4xl font-bold tracking-tight text-white sm:text-5xl">Vision Insights</h1>
-            <p className="text-gray-400">Smart analytics for road safety, drawn from sessions actually run on this device.</p>
+            <p className="text-gray-400">Detector behaviour measured on sessions actually run on this device.</p>
+            <p className="mx-auto mt-3 max-w-xl text-[12px] leading-relaxed text-gray-500">
+              Every number here is counted from those runs — including runs over
+              recorded video. They describe this device's sessions only, and are not a
+              population-level or field result.
+            </p>
           </div>
         </ScrollReveal>
 
@@ -173,34 +377,11 @@ export default function VisionInsights() {
           <>
             {/* Headline stats */}
             <ScrollReveal delay={0.05}>
-              <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-                {cards.map((card, idx) => {
-                  const Icon = card.icon
-                  return (
-                    <div key={idx} className="relative min-h-[136px] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-6 transition hover:border-white/15 hover:bg-white/[0.045]">
-                      <div className="flex h-full items-center justify-between gap-6">
-                        <div>
-                          <p className="text-sm font-medium text-gray-400">{card.label}</p>
-                          <h3 className={`mt-2 bg-gradient-to-r ${card.color} bg-clip-text text-3xl font-bold text-transparent`}>{card.value}</h3>
-                        </div>
-                        <div className={`rounded-lg bg-gradient-to-br ${card.color} p-3`}>
-                          <Icon className="h-6 w-6 text-white" />
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-                <div className={`relative min-h-[136px] overflow-hidden rounded-2xl border ${roadStatus.borderClass} bg-white/[0.025] p-6`}>
-                  <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${roadStatus.glowClass}`} />
-                  <div className="relative z-10">
-                    <div className="mb-4 flex items-center justify-between">
-                      <p className="text-sm font-medium text-gray-300">Road Status</p>
-                      <ShieldCheck className={`h-5 w-5 ${roadStatus.badgeClass}`} />
-                    </div>
-                    <h3 className={`text-3xl font-bold tracking-wide ${roadStatus.badgeClass}`}>{roadStatus.label}</h3>
-                    <p className="mt-2 text-xs text-gray-400">Based on this session's detection rate</p>
-                  </div>
-                </div>
+              <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                {cards.map((card, idx) => (
+                  <StatTile key={card.label} card={card} index={idx} />
+                ))}
+                <VerdictTile status={roadStatus} rate={detectionRatePercent} />
               </div>
             </ScrollReveal>
 
@@ -413,9 +594,8 @@ export default function VisionInsights() {
             )}
 
             <ScrollReveal delay={0.28}>
-              <GlassCard className="p-6 text-center" accent="from-cyan-400 to-violet-500">
-                <p className="text-lg font-semibold text-gray-200 md:text-xl">{getInsightMessage(detectionRatePercent)}</p>
-              </GlassCard>
+              <InsightBanner status={roadStatus} rate={detectionRatePercent}
+                message={getInsightMessage(detectionRatePercent)} />
             </ScrollReveal>
 
             <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}

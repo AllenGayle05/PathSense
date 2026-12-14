@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import useGeolocation from '../hooks/useGeolocation'
 import { endSession } from '../api/memoryApi'
+import AmbientBackdrop from '../components/AmbientBackdrop'
+import AccentLine, { SectionRule } from '../components/ScanLine'
+import { PAGE_THEME } from '../theme/pageTheme'
+
+const T = PAGE_THEME.webcam
 
 export default function LiveWebcam() {
   const videoRef = useRef(null)
@@ -86,6 +91,10 @@ export default function LiveWebcam() {
   const objectModelRef = useRef(true)
   const [memoryState, setMemoryState] = useState(null)
   const [lastMemoryWarning, setLastMemoryWarning] = useState(null)
+  // The channel that produced the most recent spoken warning. Shown as a
+  // badge so a demo audience can see, at a glance, whether the system is
+  // reacting to what the camera sees now or recalling an earlier walk.
+  const [warningSource, setWarningSource] = useState(null)
   const memoryEnabledRef = useRef(false)
   const positionRef = useRef(null)
   const sessionIdRef = useRef(null)
@@ -496,6 +505,21 @@ export default function LiveWebcam() {
         }
       }
 
+      // Which channel produced the warning the user just heard. Read from the
+      // response rather than inferred, because the arbitration happens on the
+      // server and reconstructing it here would be a second, divergent copy of
+      // the rule. VISION = seen right now. MEMORY = learned on an earlier walk.
+      if (data?.speak) {
+        setWarningSource({ source: 'vision', text: richText, at: Date.now() })
+      } else if (data?.memory_speak) {
+        setWarningSource({
+          source: 'memory',
+          text: data.memory_speak_text,
+          hazard: data.memory_warning || null,
+          at: Date.now(),
+        })
+      }
+
       setBackendState('active')
     } catch (apiError) {
       console.error('[LiveWebcam] processFrame failed:', apiError)
@@ -530,7 +554,14 @@ export default function LiveWebcam() {
       // one alert ledger per walk, and it is discarded when the walk ends. It
       // is created unconditionally, because detection stabilisation needs it
       // whether or not Path Memory is on.
+      // A repeated-traversal experiment needs each walk to carry a stable,
+      // human-chosen label so the passes can be told apart afterwards -- the
+      // traversal log is written to <session_id>.jsonl. `?pass=pass1` supplies
+      // that. Without it the id stays a random per-walk UUID, which is the
+      // right default for ordinary use.
+      const passLabel = (searchParams.get('pass') || '').trim()
       sessionIdRef.current =
+        passLabel ||
         (window.crypto?.randomUUID?.() ||
           `s-${Date.now()}-${Math.random().toString(36).slice(2)}`)
       memorySpokenRef.current = { text: '', ts: 0 }
@@ -704,11 +735,7 @@ export default function LiveWebcam() {
 
   return (
     <div className="relative min-h-screen overflow-hidden text-white">
-      <div className="absolute inset-0 -z-10 bg-[#060912]" />
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-[-16%] h-[640px] w-[1000px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(34,211,238,0.13),transparent_65%)]" />
-        <div className="absolute -right-40 top-1/3 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.09),transparent_65%)]" />
-      </div>
+      <AmbientBackdrop theme={T} />
 
       <div className="mx-auto max-w-4xl px-6 pb-24 pt-28">
         <div className="mx-auto mb-10 max-w-2xl text-center">
@@ -756,9 +783,33 @@ export default function LiveWebcam() {
 
         <div className="relative mb-5 overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3 text-center">
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-cyan-400 to-blue-500 opacity-60" />
+          <AccentLine tone={T.line} duration={3.4} />
           <p className="text-lg font-semibold text-cyan-100">
             {guidanceDetail?.speech_text || guidance}
           </p>
+
+          {warningSource && (
+            <div className="mt-2 flex items-center justify-center gap-2">
+              <span
+                className={
+                  'rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ' +
+                  (warningSource.source === 'memory'
+                    ? 'border-violet-400/40 bg-violet-500/15 text-violet-200'
+                    : 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200')
+                }
+              >
+                {warningSource.source === 'memory' ? 'MEMORY' : 'VISION'}
+              </span>
+              <span className="text-[11px] text-gray-400">
+                {warningSource.source === 'memory'
+                  ? 'known from an earlier traversal'
+                  : 'seen by the camera now'}
+                {warningSource.source === 'memory' &&
+                  warningSource.hazard?.distance_m != null &&
+                  ` · ${Math.round(warningSource.hazard.distance_m)} m ahead`}
+              </span>
+            </div>
+          )}
           <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-cyan-300/90">
             <span>Detections: {detections.length}</span>
             {guidanceDetail?.hazard && (
@@ -813,6 +864,7 @@ export default function LiveWebcam() {
             delivered, never what the guidance rule decided. */}
         <div className="relative mb-5 overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3">
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-cyan-400 to-blue-500 opacity-60" />
+          <AccentLine tone={T.line} duration={3.4} />
           <div className="flex flex-wrap items-center justify-center gap-3">
             <label className="text-xs text-cyan-200">
               Output:{' '}
@@ -850,6 +902,7 @@ export default function LiveWebcam() {
             a decision the user is expected to make. */}
         <div className="relative mb-3 flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-2.5">
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-cyan-400 to-blue-500 opacity-60" />
+          <AccentLine tone={T.line} duration={3.4} />
           <span className="text-xs font-semibold uppercase tracking-wide text-cyan-200">
             Detection
           </span>
@@ -944,6 +997,7 @@ export default function LiveWebcam() {
 
         <div className="relative mb-5 overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-3">
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-violet-400 to-fuchsia-500 opacity-60" />
+          <AccentLine tone={T.line} duration={3.4} />
           <div className="flex flex-wrap items-center justify-center gap-4">
             <label className="text-xs text-violet-200 flex items-center gap-2">
               <input
@@ -1008,6 +1062,22 @@ export default function LiveWebcam() {
               Memory idle: {memoryState.reason === 'no_gps_fix'
                 ? 'waiting for a location fix — detection and guidance are unaffected'
                 : memoryState.reason}
+            </p>
+          )}
+
+          {/* A fix can exist and still be too coarse to write against -- the
+              usual case indoors, where accuracy is tens of metres. Without
+              this the panel just shows "0 new / 0 matched" and looks broken
+              rather than deliberately refusing to record a bad position. */}
+          {memoryEnabled && memoryState?.write_blocked_reason && (
+            <p className="mt-2 text-center text-[11px] text-amber-300/90">
+              {String(memoryState.write_blocked_reason).startsWith('gps_accuracy')
+                ? `Not recording to memory: the location fix is too coarse to place a hazard${
+                    memoryState.accuracy_ceiling_m != null
+                      ? ` (needs ≤ ${Math.round(memoryState.accuracy_ceiling_m)} m)`
+                      : ''
+                  }. Reading remembered hazards still works.`
+                : `Not recording to memory: ${memoryState.write_blocked_reason}`}
             </p>
           )}
 

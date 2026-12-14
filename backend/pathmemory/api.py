@@ -93,6 +93,15 @@ def build_router(get_service):
         except Exception as exc:
             return JSONResponse(status_code=500, content={"error": str(exc)})
 
+    @router.get("/events")
+    def recent_events(limit: int = 60):
+        """Lifecycle feed: what memory has been learning, most recent first."""
+        svc = get_service()
+        if svc is None:
+            return JSONResponse(status_code=503,
+                                content={"error": "path memory unavailable"})
+        return {"events": svc.store.recent_events(limit=max(1, min(int(limit), 300)))}
+
     @router.get("/stats")
     def stats():
         """Aggregate statistics. Every value is computed from the database."""

@@ -69,9 +69,14 @@ def process_video(status, input_path):
                 if width <= 0 or height <= 0:
                     height, width = frame.shape[:2]
 
-                output_path = os.path.join(outputs_dir, f"processed_{os.path.basename(input_path)}")
-                fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-                writer = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
+                # Same codec fault as /detect-video: "mp4v" resolves to
+                # MPEG-4 Part 2 here, which no browser can decode. The
+                # extension is chosen by whichever codec actually encodes.
+                from . import browser_video
+                stem = os.path.splitext(os.path.basename(input_path))[0]
+                base = os.path.join(outputs_dir, f"processed_{stem}")
+                writer, output_path, _fourcc, _playable = browser_video.open_writer(
+                    base, fps, (width, height))
 
             # Run detection (do not modify detection logic)
             results = model(frame, conf=0.5, verbose=False)

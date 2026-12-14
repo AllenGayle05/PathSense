@@ -7,6 +7,9 @@ import {
 } from 'lucide-react'
 import ScrollReveal from '../components/ScrollReveal'
 import { fetchMemoryStats, fetchHazards, exportUrl } from '../api/memoryApi'
+import AmbientBackdrop from '../components/AmbientBackdrop'
+import AccentLine, { SectionRule } from '../components/ScanLine'
+import { PAGE_THEME } from '../theme/pageTheme'
 
 /**
  * Civic Connect: turns what PathSense has actually recorded into something a
@@ -69,7 +72,10 @@ function GlassCard({ children, className = '', accent }) {
   return (
     <div className={`relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-6 ${className}`}>
       {accent && (
-        <div className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${accent} opacity-60`} />
+        <>
+          <div className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${accent} opacity-50`} />
+          <AccentLine tone={T.line} duration={3.4} />
+        </>
       )}
       {children}
     </div>
@@ -155,11 +161,24 @@ function LiveReportStat({ item }) {
   )
 }
 
+const T = PAGE_THEME.civic
+
 export default function CivicConnect() {
   const [sessions, setSessions] = useState([])
   const [memStats, setMemStats] = useState(null)
   const [topHazards, setTopHazards] = useState([])
   const [memError, setMemError] = useState('')
+  // What the last "save report" click actually did, so the button can never
+  // look like it did nothing.
+  const [reportNote, setReportNote] = useState(null)
+
+  // Whether everything Path Memory currently holds is controlled test data.
+  // Read off the records' own `source`, never assumed.
+  const controlledDemo = useMemo(() => {
+    if (!topHazards.length) return false
+    return topHazards.every(
+      (h) => h.source === 'stationary_test' || h.source === 'verification')
+  }, [topHazards])
 
   useEffect(() => {
     setSessions(loadSessionHistory())
@@ -214,9 +233,11 @@ export default function CivicConnect() {
     downloadText('pathsense_session_history.csv', lines.join('\n'), 'text/csv;charset=utf-8;')
   }
 
-  const handleSendEmail = () => {
+  /** The report body, from the same real totals the page displays. */
+  const buildReportText = () => {
     const lines = [
       'PathSense — Road Condition Summary',
+      `Generated ${new Date().toISOString()}`,
       '',
       `Sessions recorded on this device: ${totals.count}`,
       `Total potholes detected: ${totals.potholes}`,
@@ -238,19 +259,61 @@ export default function CivicConnect() {
         lines.push(`  - ${h.label} · ${h.severity_band} severity · lat ${h.lat?.toFixed(5)}, lon ${h.lon?.toFixed(5)}`)
       })
     }
-    const mailto = `mailto:authority@example.com?subject=${encodeURIComponent('PathSense road condition report')}&body=${encodeURIComponent(lines.join('\n'))}`
-    window.location.href = mailto
+    if (controlledDemo) {
+      lines.push(
+        '',
+        'NOTE: the hazard records in this report are controlled demonstration',
+        'data (source = stationary_test), not field observations.'
+      )
+    }
+    lines.push(
+      '',
+      'Produced by PathSense, a research prototype. PathSense does not transmit',
+      'anything: this file was written on the device that generated it.'
+    )
+    return lines.join('\n')
+  }
+
+  /**
+   * Save the report, and offer a pre-filled draft as a convenience.
+   *
+   * This used to be `window.location.href = 'mailto:…'` alone. When the
+   * operating system has no registered mail handler -- common on a machine
+   * without a desktop mail client -- that navigation is dropped silently: no
+   * draft, no error, no feedback, which is why the button read as dead. A long
+   * report can also exceed a handler's URL length limit and be truncated
+   * without warning.
+   *
+   * The file is now written first, through the same `downloadText` helper the
+   * CSV export already uses, so the action always produces something real. The
+   * mail draft is then attempted as an extra, and the UI states plainly what
+   * happened. Nothing is sent by PathSense.
+   */
+  const handleSendEmail = () => {
+    const text = buildReportText()
+    const filename = 'pathsense_road_condition_report.txt'
+    downloadText(filename, text, 'text/plain;charset=utf-8;')
+
+    let draftOpened = false
+    try {
+      const mailto = `mailto:?subject=${encodeURIComponent('PathSense road condition report')}`
+        + `&body=${encodeURIComponent(text.slice(0, 1500))}`
+      draftOpened = Boolean(window.open(mailto, '_blank'))
+    } catch {
+      draftOpened = false
+    }
+    setReportNote({
+      filename,
+      draftOpened,
+      at: new Date(),
+    })
   }
 
   const isEmpty = rows.length === 0
 
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <div className="absolute inset-0 -z-10 bg-[#060912]" />
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-[-14%] h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(52,211,153,0.13),transparent_65%)]" />
-        <div className="absolute -right-40 top-1/3 h-[480px] w-[480px] rounded-full bg-[radial-gradient(circle,rgba(20,184,166,0.10),transparent_65%)]" />
-      </div>
+      <AmbientBackdrop theme={T} />
 
       <div className="mx-auto max-w-6xl px-6 pb-24 pt-28">
         <ScrollReveal>
@@ -267,7 +330,8 @@ export default function CivicConnect() {
             <p className="text-gray-400">
               Everything PathSense has actually recorded on this device — session history
               and located hazards from Path Memory — packaged as something a road
-              authority can act on.
+              authority could act on. Export is the whole feature: PathSense transmits
+              nothing on its own, and no report here has been submitted to anyone.
             </p>
           </div>
         </ScrollReveal>
@@ -319,9 +383,19 @@ export default function CivicConnect() {
                       Send this to an authority
                     </h2>
                     <p className="mt-1 text-[12px] text-gray-500">
-                      The email is composed from the real totals above and the highest-severity
-                      hazards Path Memory currently holds.
+                      The report is composed from the real totals above and the highest-severity
+                      hazards Path Memory currently holds. Saving writes a text file to your
+                      device and, if a mail client is registered, opens a draft with no recipient
+                      set. <span className="text-gray-400">PathSense sends nothing itself and has
+                      not contacted any authority.</span>
                     </p>
+                    {controlledDemo && (
+                      <p className="mt-1.5 text-[12px] text-violet-300">
+                        The hazard records currently in the database are controlled
+                        demonstration data (source = stationary_test), not field
+                        observations. Do not send them to a real authority.
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-3">
                     <button onClick={handleDownloadSessionsCsv}
@@ -334,10 +408,26 @@ export default function CivicConnect() {
                     </a>
                     <button onClick={handleSendEmail}
                       className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-gray-200 hover:bg-white/[0.08]">
-                      <Mail className="h-4 w-4" /> Email report
+                      <Mail className="h-4 w-4" /> Save report &amp; open draft
                     </button>
                   </div>
                 </div>
+
+                {reportNote && (
+                  <div className="mt-4 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.07] px-4 py-3">
+                    <p className="text-[12.5px] font-semibold text-emerald-200">
+                      Report saved as <span className="font-mono">{reportNote.filename}</span>
+                    </p>
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-gray-400">
+                      {reportNote.draftOpened
+                        ? 'A pre-filled draft was opened in your mail client with no recipient set. Add the address yourself and attach the saved file if you want the full report.'
+                        : 'No mail client is registered on this device, so no draft could be opened. Attach the saved file to an email yourself.'}{' '}
+                      <span className="text-gray-300">
+                        PathSense does not transmit anything and has not contacted any authority.
+                      </span>
+                    </p>
+                  </div>
+                )}
               </GlassCard>
             </ScrollReveal>
 
